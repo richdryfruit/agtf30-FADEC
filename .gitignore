@@ -1,0 +1,11 @@
+**/slprj/
+*.slxc
+*.asv
+*.autosave
+**/PLA60_64.mat
+**/DownTrim.mat
+*.mex*
+*.log
+*.zip
+*.bak
+.DS_Store

@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AGTF30 | Disturbance study</title>
+<style>
+body{margin:0;background:#f5f7fa;color:#172e44;font:16px/1.5 system-ui}main{max-width:1050px;margin:auto;padding:30px 4vw}h1{letter-spacing:-1px;line-height:1.1;margin:8px 0}h2{font-size:20px}header{font-weight:700;letter-spacing:2px;color:#07685a;font-size:13px}select,button{font:inherit;border:1px solid #adc0cc;background:white;padding:7px;border-radius:5px;margin:4px}article{padding:14px 22px;background:white;border:1px solid #dae3eb;border-radius:10px;margin:18px 0;overflow:auto}table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse;font-size:14px}td,th{padding:7px;text-align:right;border-bottom:1px solid #e1e8ee;white-space:nowrap}td:first-child,th:first-child{text-align:left}small,p{color:#526779}svg{width:100%;min-width:620px}label{margin-right:12px}b{font-weight:650}#read{font-variant-numeric:tabular-nums;font-size:14px}strong{font-size:14px}
+</style><main><header>AGTF30 &nbsp; / &nbsp; CONTROL EXPERIMENTS</header>
+<h1>Fuel disturbance response</h1><p>Sea-level static · 44 simulations · 15 ms sampling · 50 s configured duration</p>
+<label>Test <select id="test"></select></label><label>Signal <select id="signal"></select></label>
+<article><b id="config"></b><div id="legend"></div><svg id="chart" viewBox="0 0 980 320"></svg><div id="read">Move over the trace for sample values.</div>
+<small>Time in seconds. Shading marks the 15 s fuel pulse. Dashed line marks the PLA ramp start. Display uses every third sample. Tables use all samples.</small></article>
+<article><h2>Tracking and thrust</h2><table id="perf"></table><p>IAE integrates absolute speed error from 20 s to the last sample. Overshoot uses the direction and size of each controller’s undisturbed thrust change, up to the scheduled pulse end. A clean run uses the same time boundary. Recovery peak is absolute speed error after removal.</p></article>
+<article><h2>Engine extrema <select id="win"><option>Full run</option><option>From 20 s</option><option>Pulse interval</option><option>Recovery</option></select></h2>
+<table id="ext"></table><small>Each cell gives the measured value and first occurrence time in seconds. Temperatures are total gas temperatures in degrees Rankine. No acceptance thresholds have been imposed.</small></article>
+<p>All disturbances are additive offsets after the actuator delay. The fixed magnitude is relative to the original PLA 60 fuel trim. The 64 → 60 run starts at its own trim. Fast and slow reference cases reuse C2 and IS from the nominal test. Only RM contains a reference filter. Clean cases have zero injection.</p>
+</main><script>
+const data=__DATA__, el=id=>document.getElementById(id), colors=['#174697','#cf540a','#007c62'], names=['C2','C2-IS','C2-RM'];
+const signals=['Speed error (rpm)','Thrust (lbf)','Delivered fuel (lbm/s)','Integral (lbm/s)','T4 (°R)','T45 (°R)','Fan (rpm)','HP spool (rpm)','LP spool (rpm)','Fan margin (%)','LPC margin (%)','HPC margin (%)'];
+function options(id,a){el(id).innerHTML=a.map(v=>'<option>'+v+'</option>').join('')}
+options('test',data.labels);options('signal',signals);
+el('legend').innerHTML=names.map((n,h)=>'<strong style="color:'+colors[h]+'">━ '+n+'</strong>').join(' &nbsp; ');
+const tr=a=>'<tr>'+a.map(x=>'<td>'+x+'</td>').join('')+'</tr>',fmt=x=>x.toFixed(3);
+let lines,rows,k,j;
+function refresh(){
+k=el('test').selectedIndex;j=el('signal').selectedIndex;let w=el('win').selectedIndex;
+rows=data.rows.slice(3*k,3*k+3);let r=rows[2];
+el('config').textContent='PLA '+r.StartPLA+' → '+r.EndPLA+'   ·   '+(r.Loss_lbm_s===0?'No injection':(r.Loss_lbm_s>0?'Loss ':'Excess ')+Math.abs(r.Loss_lbm_s).toFixed(6)+' lbm/s at '+r.Onset_s+'–'+(r.Onset_s+15)+' s')+'   ·   RM τ = '+r.Tau_s+' s';
+lines=data.series[k].map(s=>s.map(v=>v[j]));
+let lo=Math.min(...lines.flat()),hi=Math.max(...lines.flat()),pad=(hi-lo)*.08||1;lo-=pad;hi+=pad;
+let X=t=>86+t*17.4,Y=v=>276-250*(v-lo)/(hi-lo),s='';
+if(r.Loss_lbm_s)s+='<rect x="'+X(r.Onset_s)+'" y="26" width="261" height="250" fill="#eef2e5"/>';
+for(let i=0;i<=5;i++){let v=lo+(hi-lo)*i/5;s+='<path stroke="#d4dfe6" d="M86 '+Y(v)+'h870"/><text x="80" text-anchor="end" y="'+(Y(v)+5)+'">'+(+v.toPrecision(5))+'</text><text text-anchor="middle" x="'+X(i*10)+'" y="305">'+i*10+'</text>'}
+s+='<path stroke="#87959e" stroke-dasharray="4 4" d="M434 26v250"/>';
+lines.forEach((a,h)=>s+='<polyline fill="none" stroke="'+colors[h]+'" stroke-width="2.2" '+(h===2?'stroke-dasharray="7 3"':'')+' points="'+a.map((v,i)=>X(data.t[i])+','+Y(v)).join(' ')+'"/>');
+el('chart').innerHTML=s+'<path id="cursor" stroke="#15283a"/>';
+el('read').textContent='Move over the trace for sample values.';
+el('perf').innerHTML=tr(['Controller','IAE (rpm·s)','Overshoot (%)','Recovery peak (rpm)','Fuel from 20 s (lbm)','Selector flags'])+rows.map((v,h)=>tr([names[h],fmt(v.IAE),fmt(v.OvershootPct),fmt(v.RestorePeakRPM),fmt(v.FuelMass_lbm),v.SelectorSamples])).join('');
+el('ext').innerHTML=tr(['Signal',...names])+['T4','T45','FanRPM','HPRPM','LPRPM','FanSM','LPCSM','HPCSM'].map((key,i)=>tr([(i<5?'Max ':'Min ')+signals[i+4],...names.map((n,h)=>{let q=data.extrema[(3*k+h)*4+w];return fmt(q[key])+' @ '+fmt(q[key+'_s'])})])).join('');
+}
+el('chart').onmousemove=ev=>{let x=(ev.clientX-el('chart').getBoundingClientRect().left)*980/el('chart').getBoundingClientRect().width,i=Math.min(data.t.length-1,Math.max(0,Math.round((x-86)/17.4/.045)));el('cursor').setAttribute('d','M'+(86+17.4*data.t[i])+' 26v250');el('read').textContent=fmt(data.t[i])+' s    ·    '+names.map((n,h)=>n+' '+lines[h][i].toFixed(5)).join('    ·    ')};
+document.querySelectorAll('select').forEach(v=>v.onchange=refresh);refresh();
+</script>
