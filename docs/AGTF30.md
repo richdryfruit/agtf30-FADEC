@@ -1,5 +1,7 @@
 # When should a turbofan controller integrate speed error?
 
+**Latest results.** Sections 22–28 report the 98-run benchmark, 21 thermal operating points and the decision to pause C3. The original conclusions apply to the earlier experiments.
+
 ## Abstract
 
 A turbofan that has just received a higher speed command will lag its target even when the equilibrium fuel prediction is accurate. A fan losing speed under an unchanged command may exhibit the same instantaneous error. We investigated whether a single integral state could respond differently to these two conditions in NASA’s Advanced Geared Turbofan 30,000 lbf simulation (AGTF30).
@@ -13,6 +15,8 @@ A six-family matrix of 44 additional simulations exposed the trade-off. C2 track
 **Keywords**  Geared turbofan · fuel scheduling · integral separation · reference model · disturbance rejection · compressor operability
 
 **Reading guide.** Sections 1–6 reconstruct the controller and calibrate its fuel schedule. Sections 7–10 diagnose the overshoot and correct the gain experiment. Sections 11–14 develop and test weighted integration. Sections 15–17 compare the six experiment families and engine extrema. Sections 18–20 discuss validity, reproducibility and conclusions. The appendices preserve the numerical record and future test plan.
+
+A follow-up study tested a predictive fuel governor on the clean PLA 60 to 64 step. C3 lowered peak T45 by 24.30 °R and thrust overshoot by 7.97 percentage points while increasing rise time by 0.345 s. The controller exceeded its experimental soft target by 5.78 °R. [Section 21](#thermal-study) reports the prediction errors, matched interventions and closed-loop evidence.
 
 ## 1. Research question and scope
 
@@ -747,6 +751,512 @@ The single-integrator reference controller preserved the baseline response at se
 
 The most informative test was the reversal of the disturbance sign. A fuel loss had made an aggressive response look well damped. Additional fuel exposed the same response’s sensitivity to excess energy. Future comparisons should retain both signs, include the recovery interval and evaluate thermal and compressor behavior alongside speed tracking.
 
+<a id='thermal-study'></a>
+
+## 21. Can a fuel request anticipate turbine temperature?
+
+The preceding experiments changed how much speed error the integrator remembers. An additional question emerged when the feedforward schedule moved faster than the core could accelerate. Could a controller anticipate the thermal consequence of its own request? We separated this question into three experiments. First, what explains the observed heating? Second, what can we forecast using measurements and commands? Third, what happens if we choose a different command at exactly the same point in a maneuver?
+
+The first two analyses reuse archived PLA 40 to 80 histories. The intervention tests and the new closed-loop comparison use a clean PLA 60 to 64 acceleration at sea level, Mach zero and standard temperature. The larger maneuver remains untested with C3. All times are absolute simulation seconds unless explicitly described as elapsed. All temperatures are total temperatures in degrees Rankine. Fuel flow is in lbm/s.
+
+### 21.1 TP-01. Separating airflow from fuel
+
+At the burner inlet, station 36 carries air. Station 4 carries hot gas after fuel has been added. The largest absolute residual of W4 minus W36 minus delivered fuel was 3.55e-15 lbm/s in the four archived runs. This check supports using W36 as the denominator in the combustor fuel-air ratio. Station 45 follows the high-pressure turbine, where gas energy drives the high-pressure spool.
+
+![Archived engine histories](Figures/C3/Thermal.png)
+
+*Figure 21a. Archived PLA 40 to 80 acceleration. Similar C2 and C2-RM traces overlap. C2-IS reaches a different thrust level.*
+
+![Initial response](Figures/C3/Onset.png)
+
+*Figure 21b. The proposal, selected command and delivered fuel describe different points along the control path. At 20.115 s C2-RM requested 1.487048, the selector passed 0.365506 and the actuator delivered 0.280502 lbm/s.*
+
+From 19.995 to 20.115 s, C2-RM delivered fuel increased 32.35% while W36 rose about 0.070%. T4 rose 261.249 degrees. T45 reached 1477.282 while the sensor read 1302.656. Its largest positive temperature gap was 308.251 degrees at 20.355 s. The upper fuel-to-pressure selector first governed at 20.025 s, followed by the T45 branch at 22.425 s. Selection indicates which branch governed the command. It does not prove that a physical temperature limit was crossed.
+
+![Combustor heat correlations](Figures/C3/Relationship.png)
+
+*Figure 21c. Each point pairs a sample of burner temperature rise, T4 minus T36, with delivered fuel or delivered fuel divided by W36.*
+
+| Archived run | Pearson r with fuel | Pearson r with fuel/air |
+|---|---:|---:|
+| C1 | 0.821342 | 0.991934 |
+| C2 | 0.843903 | 0.991067 |
+| C2-IS | -0.208828 | 0.990563 |
+| C2-RM | 0.843903 | 0.991067 |
+
+The 20 to 30 s correlations describe co-movement within a single transient. They do not identify the effect of changing a command. In particular, using future airflow as a predictor would give the controller information it cannot have at decision time.
+
+![Exploratory forecasts](Figures/C3/Forecast.png)
+
+*Figure 21d. Exploratory C1 calibration with simulated internal states. C2-RM mean absolute errors for T4 and T45 were 2.401 and 1.686 degrees at 150 ms, 9.235 and 6.628 at 300 ms and 13.911 and 10.152 at 600 ms. The 150 ms worst underestimates were 57.928 and 39.464 degrees. This motivates a test without direct access to the true temperatures.*
+
+### 21.2 TP-02. What can the controller observe?
+
+For every forecast origin from 20 through 30 s, the regression uses sensed T45, sensed compressor discharge static pressure, sensed core speed and selected fuel demand, together with their changes over the previous four samples (60 ms). The targets are the simulated T4 and T45 ten samples later. Training standardizes columns on C1, fits both outputs by ridge regression with penalty 0.1 and leaves the intercept unpenalized. The C2-RM record uses those same coefficients. The control command is known internally. No true T4, true T45, delivered fuel or measured core airflow enters this predictor.
+
+Mean absolute error averages absolute forecast minus target. Worst underprediction is the maximum of target minus forecast. The hold comparison uses the last sensed T45 as the future T45 estimate.
+
+| Run | T4 MAE | T45 MAE | T4 worst under | T45 worst under | T45 sensor hold MAE |
+|---|---:|---:|---:|---:|---:|
+| C1 calibration | 3.908 | 2.759 | 45.667 | 31.969 | 80.888 |
+| C2-RM evaluation | 3.957 | 2.822 | 197.694 | 140.758 | 79.587 |
+
+![Forecast from sensor history](Figures/C3/Sensor.png)
+
+*Figure 21e. Forecasts plotted at their target time. Negative residuals indicate underestimated temperature.*
+
+Even a low average error concealed a 140.758-degree underestimate of T45. These runs share the same throttle profile. They establish neither independent flight-condition generalization nor a reliable protection bound. A second model was needed to ask what would happen under a proposed new fuel request.
+
+### 21.3 TP-03. Changing only the proposed fuel
+
+For identification, a test switch replaced the speed controller proposal upstream of the existing selector. Beginning at the first sample at or after 10 s, a seeded sequence (MATLAB rng 19) selected a request uniformly from 0.74 to 1.03 every ten samples. The selector and actuator remained active. The range and pulse duration are experiment design choices. The forecast uses one-sample-old sensed T45, Ps3 and core rpm, selected demand from 1, 6 and 11 samples ago, and the candidate request. Sensor delays are additional to the simulated sensor dynamics. The model uses the same standardized ridge procedure as TP-02 with a new calibration record.
+
+![Identification signal](Figures/C3/Excitation.png)
+
+*Figure 21f. Four seconds from the excitation run. The delivered fuel trajectories illustrate why treating a command as instantly delivered would distort a temperature forecast.*
+
+Nine separate branches reran the same initialized simulation. For each origin the script verified exact equality of all logged comparison channels against the baseline before intervention. The candidate was held for ten 15 ms intervals. The temperature sample at origin plus 150 ms was scored. No alternate selector branch governed during any of these nine holds. These tests check a fixed future input, which differs from a closed loop that can revise it every sample.
+
+![Matched candidate tests](Figures/C3/Branches.png)
+
+*Figure 21g. Each column starts from one shared history. Vertical separation within a column measures the effect of changing the command. The same request can give different temperatures in different columns.*
+
+| Origin (s) | Candidate | Delivered at +150 ms | T4 | Forecast T4 | T45 | Forecast T45 |
+|---:|---:|---:|---:|---:|---:|---:|
+|20.010|0.810|0.798503|2670.62|2672.19|1865.38|1866.48|
+|20.010|0.885|0.848476|2742.99|2737.93|1916.98|1913.21|
+|20.010|0.960|0.898449|2814.19|2803.66|1967.87|1959.94|
+|20.310|0.810|0.843119|2704.01|2702.25|1890.62|1889.43|
+|20.310|0.885|0.893092|2773.06|2767.98|1939.87|1936.16|
+|20.310|0.960|0.943065|2841.23|2833.72|1988.62|1982.89|
+|20.610|0.810|0.849538|2687.45|2685.23|1880.14|1878.89|
+|20.610|0.885|0.899511|2754.23|2750.96|1927.69|1925.62|
+|20.610|0.960|0.949485|2820.48|2816.70|1975.02|1972.35|
+
+Each increase in the candidate increased T45 at all three origins. The highest candidate produced 102.48 degrees more T45 than the lowest at the first origin and 94.87 degrees more at the last. The linear model assigns the same slope to all three states. Over the nine branches, the T4 and T45 mean absolute errors were 4.531 and 3.270 degrees. Worst underpredictions were 10.532 and 7.927 degrees. These are local errors on a small intervention set. Comparing them directly with TP-02 would confound maneuver size, inputs and operating point.
+
+### 21.4 The C3 controller in Simulink
+
+C3 adds a predictive governor after the complete automatic C2-RM fuel proposal and before the existing limit selector. The PI gains, feedforward map, integral weighting, selector, fuel actuator and engine model are retained. This arrangement accounts for the proportional and integral terms even when the steady-state estimate is accurate. The original selected-demand feedback remains connected to anti-windup. Tests used automatic operation throughout. Manual operation has not been evaluated and the new governor sits downstream of the manual switch.
+
+![Control system](Figures/C3/Integration.png)
+
+*Figure 21h. Actual Simulink integration. Follow Wf Controller through the blue C3 subsystem to Limit Select. The second selector input still comes from the upper and lower limiter bank.*
+
+![Reference controller](Figures/C3/RM.png)
+
+*Figure 21i. Retained C2-RM controller. Trace the upper proportional path, lower integral path and additive feedforward schedule. The raw proposal is still logged before the governor.*
+
+![Single integral weighting](Figures/C3/Weighting.png)
+
+*Figure 21j. Reference-model weighting in the retained PI. HalfErrorRPM = 57.1 rpm, RefTau = 0.685 s and ResidualWeight = 1 are inherited experimental settings. The governor adds no second speed integrator.*
+
+![Predictive governor](Figures/C3/Governor.png)
+
+*Figure 21k. The governor uses delayed sensor and demand history to predict T45 under a held fuel proposal. The upper path carries the original proposal to the final minimum block.*
+
+**Reading the diagram from left to right**
+
+1. At sample k, take the proposal r from C2-RM. Construct x from sensed T45, sensed Ps3 and sensed core speed at k-1, followed by selected fuel demands at k-1, k-6 and k-11. Startup delays use the initial sensor sample and trim fuel. This eliminates a direct algebraic path from the selector back to itself.
+2. Forecast the temperature ten steps ahead with the linear model **h = B(1) + B(2:7) x + B(8) r**. The stored row B in Fit.mat is the T45 column of the fitted model transposed. Its positive candidate slope is approximately 623.09 degrees R per lbm/s. The T4 model is diagnostic only.
+3. Define a local soft target S as the C2-RM final mean T45 plus 10% of its increase from the pre-command mean. The pre-command window is [15,20) s and the final calibration window is t > 45 s. This gives **1936.428064 degrees R**. The 10% allowance was chosen for this study. It is neither a hardware rating nor NASA's temperature threshold. It uses the baseline of this exact maneuver.
+4. Convert positive predicted excess to a fuel reduction **d = max(0, h - S) / B(8)**. Send **min(r, max(0.74, r - d))** to the existing selector. The floor comes from the excitation range and the final minimum prevents an increase above r. The floor does not ensure model validity outside the calibration range.
+5. Recalculate every 15 ms. The model assumes a constant candidate for 150 ms, while the controller can change its mind after 15 ms. This is a single-horizon command governor with an analytic correction. It does not optimize a sequence of future fuel commands.
+
+The offline reconstruction used the logged sensors, previous selected demand and original proposal to verify the Simulink forecast after filling the delay history. Maximum discrepancy was below 1e-6 degrees R. The governed command matched the algebraic rule to within 1e-7 lbm/s across the entire log. These checks verify implementation, not forecast accuracy.
+
+### 21.5 Paired clean acceleration
+
+Both models start from the same saved PLA 60 trim, with the same PLA ramp from 20.0 through 20.1 s to 64, no injected fuel disturbance and a 0.015 s fixed step. Sampling ends at 49.995 s. The comparison uses deterministic simulations at one operating condition. This is a design-point evaluation because the target was derived from the baseline.
+
+**Metric definitions.** Peaks and minimum surge margins use samples from 20 s through the end. The common thrust change is the C2-RM mean from 45 s onward minus its mean over [15,20) s. Each trace is normalized relative to that same starting mean and change. Time to 90% is elapsed from 20 s to the first sample reaching 90%. Rise time subtracts the first 10% crossing from the first 90% crossing. Overshoot is the maximum normalized thrust above unity times 100. Final thrust is each controller's own mean from 45 s onward. Fuel and positive T45 excess above S are trapezoidal integrals over logged samples in [20,30] s. Integrated excess measures temperature and duration together. It is not a component life model.
+
+| Metric | C2-RM | C3 |
+|---|---:|---:|
+| Peak T4 (degrees R) | 2810.774 | 2777.083 |
+| Peak T45 (degrees R) | 1966.512 | 1942.208 |
+| Time of T45 peak (s) | 20.415 | 20.400 |
+| Peak sensed T45 (degrees R) | 1939.990 | 1932.927 |
+| Positive T45 excess (degrees R s) | 29.275 | 3.796 |
+| Time to 90% (s) | 1.045 | 1.390 |
+| 10 to 90% rise (s) | 0.810 | 1.155 |
+| Thrust overshoot (% of step) | 13.637 | 5.670 |
+| Final mean thrust (lbf) | 20592.732 | 20592.735 |
+| Delivered fuel in analysis window (lbm) | 9.160677 | 9.116653 |
+| Peak fan speed (rpm) | 1657.329 | 1649.241 |
+| Peak LP shaft speed (rpm) | 5137.721 | 5112.646 |
+| Peak HP shaft speed (rpm) | 20237.806 | 20209.937 |
+| Minimum fan surge margin (%) | 9.459 | 9.459 |
+| Minimum LPC surge margin (%) | 13.560 | 13.560 |
+| Minimum HPC surge margin (%) | 24.450 | 25.154 |
+| Samples with nonzero NASA selector code | 0 | 0 |
+
+![Closed-loop comparison](Figures/C3/Comparison.png)
+
+*Figure 21l. C3 reduced peak T45 by 24.30 degrees and thrust overshoot by 7.97 percentage points. Rise time increased by 0.345 s. Final mean thrust differed by less than 0.003 lbf. The smaller integrated fuel quantity includes a slower buildup of thrust and cannot by itself demonstrate better efficiency.*
+
+![Governor interventions](Figures/C3/Action.png)
+
+*Figure 21m. The middle panel plots both forecasts at decision time. Shift them right by 150 ms to compare with their targets under the held-input assumption.*
+
+The governor reduced the proposal for 135 samples from 20.100 through 22.110 s, with a largest reduction of 0.028421 lbm/s. At 20.250 s, a proposal of 0.916363 predicted 1952.256 degrees. C3 reduced it to 0.890961, which predicted 1936.428. At 20.400 s the plant reached 1942.208, exceeding the soft target by 5.780 degrees. Between those instants the controller revised the request repeatedly. The discrepancy therefore includes both forecast error and the difference between held and realized commands. The sensor read only 1871.269 at the true peak. Across the run its maximum remained below the soft target.
+
+In both runs the NASA selector remained on the speed branch. The difference arose upstream in C3. A zero selector code does not imply the absence of C3 intervention. To see the intervention compare req against gov in C3.csv, then compare gov against u for selection and u against fuel for actuator response.
+
+![Spools and margins](Figures/C3/Shafts.png)
+
+*Figure 21n. All three shaft speed peaks decreased. Minimum HPC surge margin increased by 0.704 percentage points. The minimum fan and LPC margins were unchanged to the displayed precision.*
+
+### 21.6 Decision and limits of inference
+
+The governor traded acceleration speed for lower thermal excursion and lower overshoot in this one simulation. It missed its own soft target. The comparison does not isolate the value of prediction over a simpler fuel ramp or a retuned PI with the same rise time. A useful control experiment would match rise time first and then compare temperature exposure. The local fit, fixed target and fuel floor should be reviewed before any transfer to another operating point. Sections 22–26 extend this trial across the matrix and takeoff. Sensor bias, degradation and independent flight conditions remain open.
+
+### 21.7 Reproduction and evidence
+
+Use the C3 study bundle and its README in a fresh MATLAB R2025b session with the local AGTF30 and T-MATS 1.3.3 installation. OpenC3 opens the saved model. Identify generates the excitation and matched histories. FitC3 estimates the two regressions. BuildC3 regenerates the diagram and runs the trial. Compare verifies the implementation and writes the paired metrics. PredictorFigures renders the forecasting tests. Full precision logs are retained in MAT files alongside the tabulated CSV exports. All four controller pictures in this section were exported from the generated Simulink model.
+
+
+## 22. Five controllers under matched conditions
+
+**The result changes with the size of the command.** C3 gave the smallest integrated speed error on the clean 60→64 acceleration. A command to 66 already exposed a persistent shortfall. At takeoff the governor held the engine near the same final fuel demand as it did at 66. C2 and C2-RM remain the strongest candidates for the next simulation campaign.
+
+### 22.1 Protocol and audit
+
+The study preserved the gains, limits and predictor coefficients. Each simulation began at sea-level static standard conditions. At 20 s the lever moved over 0.1 s, except in the fixed-lever controls. Each saved record ends at 49.995 s. All seven protection channels remained enabled. The original 58 distinct four-controller matrix runs reproduced the published speed-error integrals exactly at CSV precision.
+
+There are 98 runs. Eighteen common conditions were simulated with five controllers. Four additional reference-model conditions used C2-RM and C3 only. C1, C2 and C2-IS have no reference time constant, so their corresponding comparisons use Clean and Nominal. Fast and slow references use 0.3425 and 1.37 s, each with its own clean control. The default is 0.685 s. The earlier 44-run appendix records the original three-controller study.
+
+C1 uses a fixed bias and scheduled PI. C2 substitutes equilibrium fuel feedforward. C2-IS suppresses the entire speed error entering integration. C2-RM suppresses the commanded component while admitting the residual. C3 then applies the fixed predictive governor from §21 before the NASA selector.
+
+A pair of steps creates a 15 s rectangular pulse after the actuator delay and before delivered fuel enters the engine. Positive loss subtracts fuel. Negative loss adds it. Nominal removes 0.0774866141471026 lbm/s, ten percent of the PLA 60 trim, even at idle. This is a fixed absolute perturbation. At takeoff onset it represents roughly 37% of idle fuel. Every run was checked against the delivery equation and matching reference history.
+
+### 22.2 Reading the data
+
+IAE integrates absolute corrected fan-speed error from 20 s to the end. Paired integrates the absolute difference between disturbed and matching clean speed errors over the same interval. Both use rpm·s. PulsePeak and RestorePeak are maximum absolute departures during the pulse and after fuel restoration in rpm. RecoveryArea integrates departure after restoration. Recovery measures seconds from removal until departure stays within 1 rpm through the remaining record, with at least one second of confirmation. This tolerance is an analysis choice. A dash indicates an inapplicable metric or a threshold never confirmed. Recovery to a poor clean trajectory can still be fast.
+
+Initial and Final are mean thrust in lbf over 15–20 s and 45 s onward. FinalError is mean signed speed error over the latter window. Capped counts samples of C3 reduction above 1e-8 lbm/s. Limited counts nonzero selector codes. All numerical tables below are rounded from the logs.
+
+### 22.3 Disturbance rejection and recovery
+
+| Case | ID | IAE | Paired | PulsePeak | RestorePeak | RecoveryArea | Recovery |
+|---|---|---|---|---|---|---|---|
+| Nominal | C1 | 409.246 | 220.488 | 51.274 | 42.45 | 97.629 | 4.945 |
+| Nominal | C2 | 229.566 | 199.309 | 49.972 | 42.451 | 97.63 | 4.945 |
+| Nominal | C2-IS | 337.188 | 298.316 | 59.754 | 43.519 | 126.485 | 6.115 |
+| Nominal | C2-RM | 243.676 | 199.331 | 49.418 | 42.45 | 97.629 | 4.945 |
+| Nominal | C3 | 1090.526 | 1021.762 | 74.324 | 65.558 | 49.396 | 4.9 |
+| Down | C1 | 205.407 | 207.352 | 47.693 | 49.019 | 104.125 | 6.37 |
+| Down | C2 | 300.288 | 216.956 | 49.648 | 49.018 | 104.123 | 6.37 |
+| Down | C2-IS | 391.637 | 350.836 | 56.067 | 51 | 142.622 | 5.35 |
+| Down | C2-RM | 262.132 | 216.77 | 49.642 | 49.018 | 104.123 | 6.37 |
+| Down | C3 | 262.131 | 216.77 | 49.642 | 49.018 | 104.123 | 6.37 |
+| HoldLoss | C1 | 220.759 | 220.759 | 50.493 | 49.018 | 104.124 | 6.37 |
+| HoldLoss | C2 | 220.759 | 220.759 | 50.493 | 49.018 | 104.124 | 6.37 |
+| HoldLoss | C2-IS | 308.158 | 308.158 | 52.605 | 51.001 | 142.627 | 5.35 |
+| HoldLoss | C2-RM | 220.759 | 220.759 | 50.493 | 49.018 | 104.124 | 6.37 |
+| HoldLoss | C3 | 220.759 | 220.759 | 50.493 | 49.018 | 104.124 | 6.37 |
+
+
+![Matched speed errors and paired departures](Figures/Five/Chart2.png)
+
+*Figure 22. The upper panels show signed tracking error. The other panels remove the clean maneuver. Vertical dotted marks identify restoration. Coincident traces can obscure one another.*
+
+At fixed PLA, four controllers cluster around 220.76 rpm·s of paired departure. C2-IS returns inside the selected band sooner but accumulates more error. During the simultaneous loss C3 accumulates 1,021.76 rpm·s against 199.31 for C2. C3's post-restoration area is smaller, yet its restoration peak is larger. Ranking only by the time to settle would miss the sustained thrust shortfall.
+
+### 22.4 Six experimental families
+
+1. Delaying the nominal loss by 0.5 or 2 s leaves C2 below 197 rpm·s paired error in both cases. C3 remains above 996.
+2. At 5%, 10% and 15% loss C3's paired area climbs from 438.67 through 1,021.76 to 1,643.20 rpm·s.
+3. With unexpected excess fuel the temperature forecast errs in the opposite direction. C2-RM records 98.60 and 197.11 rpm·s for 5% and 10% excess.
+4. On 64→60 deceleration C1 records the lowest paired area. C3 and C2-RM coincide to displayed precision because the governor does not intervene.
+5. At the intermediate 62 command C3 reaches the clean target. At 66 it retains 39.86 rpm of error. The fixed thermal objective is already restrictive before full takeoff.
+6. Changing the reference time constant changes clean tracking. Under nominal loss both C3 variants still exceed 1,000 rpm·s of paired departure. Reference tuning alone did not resolve this failure.
+
+## 23. Temperature forecast transfer
+
+The candidate model was identified by randomized held fuel proposals. Its soft target was derived from the clean 60→64 maneuver. The separate sensor model used C1 takeoff histories. The following comparisons freeze both fits. A repeated calibration trajectory tests reproduction. Transfer to other commands and disturbances tests generalization within the same simulator.
+
+Each decision from 20 through 30 s is compared with station temperature ten samples later (150 ms). MAE45 and MAE4 are mean absolute forecast errors in °R. Bias is predicted minus realized T45 averaged over decisions. Under is the largest positive shortfall, floored at zero. Sensor and Persistence are T45 mean absolute errors for the separate sensor regression and holding the sensed value. The governor forecast uses the post-cap candidate. Other controllers use their proposal before selection. Future changes in command, selection, fuel delivery and plant state all enter the realized error. These are operational forecast scores, not isolated regression residuals.
+
+| Case | MAE45 | Bias | Under | Sensor | Persistence | MAE4 |
+|---|---|---|---|---|---|---|
+| Clean | 1.688 | 0.273 | 57.594 | 3.615 | 8.051 | 2.314 |
+| Clean62 | 0.607 | -0.341 | 28.106 | 6.558 | 5.426 | 0.813 |
+| Clean66 | 1.914 | 0.683 | 63.905 | 3.453 | 7.658 | 2.663 |
+| CleanDown | 4.561 | 4.561 | 0 | 12.653 | 9.748 | 6.485 |
+| Hold | 3.595 | 3.595 | 0 | 11.317 | 0 | 5.082 |
+| TO | 33.697 | 29.389 | 26.565 | 3.94 | 53.652 | 47.485 |
+| FastClean | 1.696 | 0.281 | 57.603 | 3.608 | 8.115 | 2.326 |
+| SlowClean | 1.532 | 0.166 | 57.589 | 3.72 | 7.155 | 2.077 |
+| Nominal | 57.915 | 57.915 | 0 | 25.642 | 4.117 | 81.134 |
+| Delay05 | 56.87 | 55.966 | 57.594 | 26.183 | 3.23 | 79.646 |
+| Delay2 | 48.673 | 47.258 | 57.594 | 22.908 | 11.842 | 68.197 |
+| Loss05 | 28.676 | 28.523 | 21.359 | 13.863 | 5.989 | 40.009 |
+| Loss15 | 89.816 | 89.816 | 0 | 38.034 | 2.273 | 126.066 |
+| Excess05 | 28.362 | -28.362 | 93.087 | 7.397 | 9.993 | 39.873 |
+| Excess10 | 56.95 | -56.95 | 127.729 | 16.709 | 11.945 | 79.979 |
+| Grid62 | 58.093 | 58.093 | 0 | 25.85 | 4.647 | 81.398 |
+| Grid66 | 58.002 | 58.002 | 0 | 25.77 | 4 | 81.256 |
+| Down | 63.635 | 63.635 | 0 | 31.808 | 14.171 | 89.462 |
+| HoldLoss | 62.848 | 62.848 | 0 | 30.426 | 6.234 | 88.292 |
+| TOloss | 158.979 | 158.979 | 0 | 34.94 | 51.727 | 222.366 |
+| FastRef | 57.915 | 57.915 | 0 | 25.642 | 4.117 | 81.134 |
+| SlowRef | 57.915 | 57.915 | 0 | 25.642 | 4.117 | 81.134 |
+
+
+![Prediction at the target time](Figures/Five/Chart3.png)
+
+*Figure 23. Each forecast is shifted forward to its target time. The horizontal line is the same 1,936.428 °R study target in all panels.*
+
+The clean mean error of 1.69 °R hides a 57.59 °R worst underprediction. Under nominal loss the forecast runs hot by 57.91 °R on average. With 10% excess fuel the mean bias reverses and the largest underprediction reaches 127.73 °R. The candidate model cannot directly observe the injected downstream loss. In the nominal loss case even holding the sensor gives lower average error. A persistence baseline can score well over a long plateau while missing a short thermal peak.
+
+C3 also changes the trajectory on which it is scored. On unrestricted C2-RM takeoff the same candidate forecast has a 151.62 °R MAE compared with 33.70 °R on C3. The separate sensor regression reaches 2.82 °R on C2-RM takeoff, which closely resembles its C1 training run. It cannot directly evaluate an alternative fuel proposal. Neither result supports using a predictor as the sole temperature protection.
+
+## 24. Idle to takeoff and fuel interruption
+
+The controller table and logged full-lever request agree at 31,745 lbf. This model command supplies the common test reference. The 30,000 lbf class label and the 28,622 lbf hot-day case in [NASA's AGTF30 study](https://ntrs.nasa.gov/api/citations/20170010711/downloads/20170010711.pdf) describe different quantities. The test uses 30,157.75 lbf as the 95% threshold. Time starts at lever movement. Prev and Hit bracket first crossing in seconds. Interp and F5 use linear interpolation for crossing time and thrust at five seconds. Peak is maximum thrust after lever movement.
+
+| Case | ID | Initial | Prev | Hit | Interp | F5 | Peak | Final |
+|---|---|---|---|---|---|---|---|---|
+| TO | C1 | 3358.665 | 4.99 | 5.005 | 4.995 | 30166.772 | 31786.502 | 31754.258 |
+| TO | C2 | 3358.665 | 4.855 | 4.87 | 4.869 | 30362.707 | 31786.424 | 31754.254 |
+| TO | C2-IS | 3358.662 | — | — | — | 17083.395 | 19786.533 | 19472.382 |
+| TO | C2-RM | 3358.665 | 4.855 | 4.87 | 4.869 | 30362.708 | 31786.425 | 31754.258 |
+| TO | C3 | 3358.665 | — | — | — | 20793.536 | 20827.228 | 20825.332 |
+| TOloss | C1 | 3358.665 | 7.27 | 7.285 | 7.279 | 16454.174 | 32788.754 | 31754.035 |
+| TOloss | C2 | 3358.665 | 7.06 | 7.075 | 7.073 | 17929.044 | 32788.473 | 31754.035 |
+| TOloss | C2-IS | 3358.662 | — | — | — | 11838.029 | 15478.937 | 15277.318 |
+| TOloss | C2-RM | 3358.665 | 7.06 | 7.075 | 7.075 | 17929.048 | 32788.477 | 31754.035 |
+| TOloss | C3 | 3358.665 | — | — | — | 16815.134 | 20825.333 | 20825.333 |
+
+
+![Takeoff and protection response](Figures/Five/Chart1.png)
+
+*Figure 24. Clean trajectories are on the left. Right panels use the same absolute loss as Nominal. The five-second deadline and restoration at 15 s are separate events.*
+
+C1 crossed between 4.990 and 5.005 s. Its 4.994561 s estimate falls within one sample of the deadline. C2 and C2-RM both crossed by the recorded 4.870 s sample. Their common selector entered acceleration control at 0.025 s and temperature control at 2.425 s. C1 reached these stages at 0.265 and 2.560 s. The difference is mainly visible before temperature control takes authority.
+
+C2-IS accumulated negative integral correction during limiting and suppressed its recovery under large speed error. C3 instead cut the request on 1,997 samples in each takeoff. Its final governed request was about 0.926 lbm/s against an upstream proposal near 1.109 lbm/s. The same ceiling appears at PLA 66. The 0.74 floor constrains reductions and never forces a lower request upward. A fixed local temperature target remains restrictive even if forecast accuracy improves.
+
+After fuel loss C3 returns within 1 rpm of its own clean trajectory in 2.74 s after restoration. That trajectory still misses the thrust objective by a wide margin. C2 and C2-RM reach the benchmark while the disturbance is still present. None reaches it within five seconds.
+
+### 24.1 Protection evidence
+
+Peak T4 and T45 are station temperatures in °R. Tmargin is the minimum signed T45 controller margin in °R. The shaft columns are peak mechanical rpm and FSM, LSM and HSM are minimum fan, LPC and HPC surge margins in percent. All extrema use the interval from lever movement to the last sample.
+
+| Case | ID | maxT4 | maxT45 | minTmargin | maxFan | maxLP | maxHP |
+|---|---|---|---|---|---|---|---|
+| TO | C1 | 3170.49 | 2242.029 | -0.644 | 2004.143 | 6212.842 | 21411.915 |
+| TO | C2 | 3170.49 | 2242.029 | -0.644 | 2004.141 | 6212.838 | 21411.913 |
+| TO | C2-IS | 2729.448 | 1905.83 | 336.482 | 1610.574 | 4992.78 | 20088.366 |
+| TO | C2-RM | 3170.49 | 2242.029 | -0.644 | 2004.141 | 6212.837 | 21411.913 |
+| TO | C3 | 2809.991 | 1962.993 | 302.96 | 1652.106 | 5121.527 | 20218.217 |
+| TOloss | C1 | 3242.959 | 2293.719 | -24.95 | 2033.496 | 6303.839 | 21516.588 |
+| TOloss | C2 | 3242.948 | 2293.71 | -24.941 | 2033.488 | 6303.814 | 21516.559 |
+| TOloss | C2-IS | 2563.554 | 1780.91 | 471.904 | 1437.198 | 4455.313 | 19489.02 |
+| TOloss | C2-RM | 3242.948 | 2293.71 | -24.941 | 2033.488 | 6303.814 | 21516.559 |
+| TOloss | C3 | 2799.727 | 1958.816 | 304.993 | 1652.041 | 5121.328 | 20217.985 |
+
+| Case | ID | minFSM | minLSM | minHSM | minp | maxp | Limited | Capped |
+|---|---|---|---|---|---|---|---|---|
+| TO | C1 | 1.57 | 11.524 | 18.017 | 123.94 | 554.061 | 1983 | 0 |
+| TO | C2 | 1.57 | 11.518 | 17.987 | 123.94 | 554.061 | 1999 | 0 |
+| TO | C2-IS | 1.57 | 11.518 | 17.987 | 123.94 | 366.553 | 115 | 0 |
+| TO | C2-RM | 1.57 | 11.518 | 17.987 | 123.94 | 554.061 | 1999 | 0 |
+| TO | C3 | 1.57 | 11.518 | 17.987 | 123.94 | 382.546 | 151 | 1997 |
+| TOloss | C1 | 0.449 | 11.403 | 19.83 | 112.032 | 570.421 | 1944 | 0 |
+| TOloss | C2 | 1.02 | 11.465 | 19.83 | 115.019 | 570.416 | 1962 | 0 |
+| TOloss | C2-IS | 1.02 | 11.199 | 24.317 | 115.019 | 300.185 | 143 | 0 |
+| TOloss | C2-RM | 1.02 | 11.465 | 19.83 | 115.019 | 570.416 | 1955 | 0 |
+| TOloss | C3 | 1.02 | 11.465 | 24.317 | 115.019 | 382.516 | 300 | 1997 |
+
+
+The p columns are sensed Ps3 in psia. Under loss C1 reaches only 0.449% minimum fan margin. C2 and C2-RM reach about 1.02%. Negative controller temperature margins near −24.94 °R deserve investigation. The signed signal and physical station peaks describe different quantities. Neither proves a certified limit violation. Lower temperatures on a run that fails to develop thrust cannot be credited as equivalent-duty protection.
+
+## 25. FAA evidence and engineering decision
+
+- [14 CFR §33.73(b)](https://www.law.cornell.edu/cfr/text/14/33.73) concerns static stabilized response to 95% rated thrust within five seconds. C2 and C2-RM clearly meet the numerical proxy. C1 remains unresolved at this timestep. C2-IS and C3 miss. Initial thrust is about 10.58% of the model reference. The applicable minimum flight idle setting, approved rating and necessary bleed and accessory configuration remain unverified. The disturbed run is an additional research stress test.
+- [§33.73(a)](https://www.law.cornell.edu/cfr/text/14/33.73) separately requires rapid lever movement with maximum permitted bleed and power extraction and freedom from detrimental effects. The 0.1 s lever movement alone cannot establish this.
+- [§33.65](https://www.law.cornell.edu/cfr/text/14/33.65) addresses surge and stall characteristics. Positive simulated map margins do not establish operability across the envelope.
+- [§33.28](https://www.law.cornell.edu/cfr/text/14/33.28) covers engine controls, failure behavior and safety assessment. The single downstream disturbance leaves fault coverage, environmental qualification and system safety open. Ratings and limits under [§33.7](https://www.law.cornell.edu/cfr/text/14/33.7) and endurance under [§33.87](https://www.law.cornell.edu/cfr/text/14/33.87) also require independent evidence.
+
+**Decision.** Retain C2 as the simpler benchmark and C2-RM as the candidate for further research. Keep the current C3 local to its demonstrated maneuver. Test prediction separately from the fixed temperature target, including held-out delivered-fuel disturbances. Compare any replacement with an equally slow nonpredictive fuel ramp. No controller has demonstrated FAA acceptance.
+
+## 26. Complete numerical record
+
+Grid62 and Grid66 use the nominal loss at the named PLA. Delay05 and Delay2 shift onset. Excess and Loss suffixes give percentages of PLA 60 trim. Down denotes deceleration. Hold is fixed PLA 60. TO is PLA 40→80. FastRef and SlowRef include nominal loss. Every clean control appears separately.
+
+| Case | ID | From | To | IAE | Paired | PulsePeak | RestorePeak | Recovery | FinalError |
+|---|---|---|---|---|---|---|---|---|---|
+| Clean | C1 | 60 | 64 | 190.939 | 0 | 0 | 0 | — | -0 |
+| Clean | C2 | 60 | 64 | 119.773 | 0 | 0 | 0 | — | 0 |
+| Clean | C2-IS | 60 | 64 | 96.453 | 0 | 0 | 0 | — | 0 |
+| Clean | C2-RM | 60 | 64 | 97.307 | 0 | 0 | 0 | — | -0 |
+| Clean | C3 | 60 | 64 | 95.69 | 0 | 0 | 0 | — | 0 |
+| Clean62 | C1 | 60 | 62 | 97.399 | 0 | 0 | 0 | — | 0 |
+| Clean62 | C2 | 60 | 62 | 62.834 | 0 | 0 | 0 | — | 0 |
+| Clean62 | C2-IS | 60 | 62 | 56.642 | 0 | 0 | 0 | — | 0 |
+| Clean62 | C2-RM | 60 | 62 | 57.252 | 0 | 0 | 0 | — | 0 |
+| Clean62 | C3 | 60 | 62 | 57.252 | 0 | 0 | 0 | — | 0 |
+| Clean66 | C1 | 60 | 66 | 273.386 | 0 | 0 | 0 | — | 0 |
+| Clean66 | C2 | 60 | 66 | 165.404 | 0 | 0 | 0 | — | 0 |
+| Clean66 | C2-IS | 60 | 66 | 123.394 | 0 | 0 | 0 | — | 0 |
+| Clean66 | C2-RM | 60 | 66 | 121.202 | 0 | 0 | 0 | — | 0 |
+| Clean66 | C3 | 60 | 66 | 1296.505 | 0 | 0 | 0 | — | 39.859 |
+| CleanDown | C1 | 64 | 60 | 189.252 | 0 | 0 | 0 | — | -0 |
+| CleanDown | C2 | 64 | 60 | 132.086 | 0 | 0 | 0 | — | 0 |
+| CleanDown | C2-IS | 64 | 60 | 102.807 | 0 | 0 | 0 | — | 0 |
+| CleanDown | C2-RM | 64 | 60 | 103.849 | 0 | 0 | 0 | — | 0 |
+| CleanDown | C3 | 64 | 60 | 103.849 | 0 | 0 | 0 | — | 0 |
+| Hold | C1 | 60 | 60 | 0 | 0 | 0 | 0 | — | -0 |
+| Hold | C2 | 60 | 60 | 0 | 0 | 0 | 0 | — | -0 |
+| Hold | C2-IS | 60 | 60 | 0 | 0 | 0 | 0 | — | -0 |
+| Hold | C2-RM | 60 | 60 | 0 | 0 | 0 | 0 | — | -0 |
+| Hold | C3 | 60 | 60 | 0 | 0 | 0 | 0 | — | -0 |
+| TO | C1 | 40 | 80 | 3206.957 | 0 | 0 | 0 | — | 14.593 |
+| TO | C2 | 40 | 80 | 3063.409 | 0 | 0 | 0 | — | 14.593 |
+| TO | C2-IS | 40 | 80 | 15085.658 | 0 | 0 | 0 | — | 419.837 |
+| TO | C2-RM | 40 | 80 | 3063.407 | 0 | 0 | 0 | — | 14.593 |
+| TO | C3 | 40 | 80 | 12292.152 | 0 | 0 | 0 | — | 365.759 |
+| FastClean | C2-RM | 60 | 64 | 110.241 | 0 | 0 | 0 | — | 0 |
+| FastClean | C3 | 60 | 64 | 97.058 | 0 | 0 | 0 | — | 0 |
+| SlowClean | C2-RM | 60 | 64 | 72.946 | 0 | 0 | 0 | — | 0 |
+| SlowClean | C3 | 60 | 64 | 88.45 | 0 | 0 | 0 | — | 0 |
+| Nominal | C1 | 60 | 64 | 409.246 | 220.488 | 51.274 | 42.45 | 4.945 | -0.002 |
+| Nominal | C2 | 60 | 64 | 229.566 | 199.309 | 49.972 | 42.451 | 4.945 | -0.002 |
+| Nominal | C2-IS | 60 | 64 | 337.188 | 298.316 | 59.754 | 43.519 | 6.115 | 0.003 |
+| Nominal | C2-RM | 60 | 64 | 243.676 | 199.331 | 49.418 | 42.45 | 4.945 | -0.002 |
+| Nominal | C3 | 60 | 64 | 1090.526 | 1021.762 | 74.324 | 65.558 | 4.9 | -0 |
+| Delay05 | C1 | 60 | 64 | 405.664 | 218.505 | 54.005 | 42.45 | 4.94 | -0.001 |
+| Delay05 | C2 | 60 | 64 | 201.884 | 195.472 | 46.43 | 42.45 | 4.94 | -0.001 |
+| Delay05 | C2-IS | 60 | 64 | 299.809 | 260.932 | 52.964 | 43.519 | 6.11 | 0.009 |
+| Delay05 | C2-RM | 60 | 64 | 232.832 | 196.571 | 47.536 | 42.45 | 4.94 | -0.001 |
+| Delay05 | C3 | 60 | 64 | 1081.58 | 1012.818 | 72.029 | 65.559 | 4.895 | 0 |
+| Delay2 | C1 | 60 | 64 | 379.211 | 197.313 | 47.866 | 42.451 | 4.94 | 0.017 |
+| Delay2 | C2 | 60 | 64 | 242.86 | 196.754 | 45.388 | 42.451 | 4.94 | 0.017 |
+| Delay2 | C2-IS | 60 | 64 | 294.842 | 243.327 | 47.25 | 43.519 | 6.11 | 0.052 |
+| Delay2 | C2-RM | 60 | 64 | 248.056 | 196.969 | 46.509 | 42.451 | 4.94 | 0.017 |
+| Delay2 | C3 | 60 | 64 | 1065.387 | 996.426 | 65.895 | 65.561 | 4.88 | 0.011 |
+| Loss05 | C1 | 60 | 64 | 300.888 | 111.345 | 26.449 | 21.849 | 4.345 | -0.001 |
+| Loss05 | C2 | 60 | 64 | 163.35 | 99.484 | 24.818 | 21.849 | 4.345 | -0.001 |
+| Loss05 | C2-IS | 60 | 64 | 167.979 | 124.804 | 29.001 | 22.009 | 4.66 | -0.001 |
+| Loss05 | C2-RM | 60 | 64 | 156.977 | 99.182 | 24.481 | 21.849 | 4.345 | -0.001 |
+| Loss05 | C3 | 60 | 64 | 507.438 | 438.674 | 35.749 | 26.554 | 4.33 | -0 |
+| Loss15 | C1 | 60 | 64 | 517.293 | 329.085 | 76.448 | 62.831 | 5.305 | -0.001 |
+| Loss15 | C2 | 60 | 64 | 317.987 | 301.41 | 75.532 | 62.831 | 5.305 | -0.002 |
+| Loss15 | C2-IS | 60 | 64 | 608.796 | 569.459 | 91.943 | 65.874 | 7.69 | 0.036 |
+| Loss15 | C2-RM | 60 | 64 | 343.245 | 302.247 | 74.925 | 62.831 | 5.305 | -0.002 |
+| Loss15 | C3 | 60 | 64 | 1711.965 | 1643.202 | 114.993 | 107.172 | 5.23 | 0 |
+| Excess05 | C1 | 60 | 64 | 185.916 | 106.944 | 27.141 | 23.429 | 4.015 | 0.001 |
+| Excess05 | C2 | 60 | 64 | 190.558 | 99.331 | 24.205 | 23.429 | 4.015 | 0.001 |
+| Excess05 | C2-IS | 60 | 64 | 182.147 | 123.911 | 27.004 | 23.651 | 4.375 | 0.001 |
+| Excess05 | C2-RM | 60 | 64 | 161.077 | 98.603 | 24.05 | 23.429 | 4.015 | 0.001 |
+| Excess05 | C3 | 60 | 64 | 155.199 | 115.302 | 30.112 | 23.428 | 4.015 | 0.001 |
+| Excess10 | C1 | 60 | 64 | 195.551 | 207.59 | 51.673 | 47.243 | 4.18 | 0.003 |
+| Excess10 | C2 | 60 | 64 | 270.387 | 198.166 | 46.754 | 47.243 | 4.18 | 0.003 |
+| Excess10 | C2-IS | 60 | 64 | 331.697 | 295.554 | 51.281 | 48.969 | 5.635 | 0.001 |
+| Excess10 | C2-RM | 60 | 64 | 238.162 | 197.113 | 46.872 | 47.243 | 4.18 | 0.003 |
+| Excess10 | C3 | 60 | 64 | 230.207 | 217.305 | 54.616 | 47.242 | 4.18 | 0.003 |
+| Grid62 | C1 | 60 | 62 | 318.578 | 223.954 | 50.494 | 47.852 | 6.085 | -0.006 |
+| Grid62 | C2 | 60 | 62 | 215.453 | 213.234 | 50.721 | 47.852 | 6.085 | -0.006 |
+| Grid62 | C2-IS | 60 | 62 | 314.006 | 307.083 | 58.759 | 49.569 | 5.455 | -0.01 |
+| Grid62 | C2-RM | 60 | 62 | 222.425 | 213.375 | 50.57 | 47.852 | 6.085 | -0.006 |
+| Grid62 | C3 | 60 | 62 | 315.581 | 308.519 | 50.57 | 42.774 | 6.025 | -0.006 |
+| Grid66 | C1 | 60 | 66 | 490.335 | 216.951 | 52.431 | 40.617 | 5.635 | 0 |
+| Grid66 | C2 | 60 | 66 | 251.479 | 196.334 | 47.419 | 40.617 | 5.635 | 0 |
+| Grid66 | C2-IS | 60 | 66 | 347.867 | 283.979 | 54.553 | 41.556 | 6.73 | -0.002 |
+| Grid66 | C2-RM | 60 | 66 | 258.505 | 194.333 | 47.607 | 40.617 | 5.635 | 0 |
+| Grid66 | C3 | 60 | 66 | 2422.665 | 1126.16 | 74.852 | 74.801 | 2.74 | 39.859 |
+| Down | C1 | 64 | 60 | 205.407 | 207.352 | 47.693 | 49.019 | 6.37 | -0.008 |
+| Down | C2 | 64 | 60 | 300.288 | 216.956 | 49.648 | 49.018 | 6.37 | -0.008 |
+| Down | C2-IS | 64 | 60 | 391.637 | 350.836 | 56.067 | 51 | 5.35 | -0.003 |
+| Down | C2-RM | 64 | 60 | 262.132 | 216.77 | 49.642 | 49.018 | 6.37 | -0.008 |
+| Down | C3 | 64 | 60 | 262.131 | 216.77 | 49.642 | 49.018 | 6.37 | -0.008 |
+| HoldLoss | C1 | 60 | 60 | 220.759 | 220.759 | 50.493 | 49.018 | 6.37 | -0.008 |
+| HoldLoss | C2 | 60 | 60 | 220.759 | 220.759 | 50.493 | 49.018 | 6.37 | -0.008 |
+| HoldLoss | C2-IS | 60 | 60 | 308.158 | 308.158 | 52.605 | 51.001 | 5.35 | -0.003 |
+| HoldLoss | C2-RM | 60 | 60 | 220.759 | 220.759 | 50.493 | 49.018 | 6.37 | -0.008 |
+| HoldLoss | C3 | 60 | 60 | 220.759 | 220.759 | 50.493 | 49.018 | 6.37 | -0.008 |
+| TOloss | C1 | 40 | 80 | 5247.987 | 2144.717 | 517.078 | 30.281 | 5.08 | 14.599 |
+| TOloss | C2 | 40 | 80 | 5012.667 | 2052.858 | 510.485 | 30.272 | 5.08 | 14.599 |
+| TOloss | C2-IS | 40 | 80 | 20994.25 | 5908.593 | 280.225 | 240.707 | — | 588.852 |
+| TOloss | C2-RM | 40 | 80 | 5012.978 | 2053.16 | 510.485 | 30.272 | 5.08 | 14.599 |
+| TOloss | C3 | 40 | 80 | 14240.906 | 1948.754 | 321.833 | 74.8 | 2.74 | 365.759 |
+| FastRef | C2-RM | 60 | 64 | 236.166 | 199.167 | 49.738 | 42.451 | 4.945 | -0.002 |
+| FastRef | C3 | 60 | 64 | 1090.524 | 1023.105 | 74.535 | 65.559 | 4.9 | -0 |
+| SlowRef | C2-RM | 60 | 64 | 267.941 | 199.58 | 49.198 | 42.451 | 4.945 | -0.002 |
+| SlowRef | C3 | 60 | 64 | 1090.526 | 1002.136 | 68.395 | 65.559 | 4.885 | -0 |
+
+
+The accompanying Study.mat contains aligned histories. M.csv gives performance and post-command extrema, including T5, shaft acceleration, selected fuel-to-pressure ratio, fuel delivery, VBV and VAFN. L.csv records selector intervals in absolute seconds. Transfer.csv scores both regressions across every controller. Response.csv reports directional overshoot and 10–90% time using C1 final thrust for each common case, C2-RM for reference-only cases and the fixed takeoff reference for TO. A missed target can have zero overshoot. P.csv retains the signed maximum residual before flooring for C3. Scripts reproduce the experiment in the local project.
+
+## 27. Why the temperature controller takes over early
+
+We began with a question about authority. If the temperature loop controls most of a takeoff, can prediction improve thrust response? The selector history and the station temperature answer different questions. Selection identifies which controller sets the fuel demand. A temperature crossing identifies when the gas or its sensor reaches a reference. We measured them separately.
+
+### 27.1 Equilibrium and transient heating
+
+The NASA steady-state solver converged at 21 lever settings from 40° through 80° in 2° increments at sea-level static standard conditions. Low-power initialization produced core-nozzle backflow warnings, so we retain those points with a caution. We interpolated T4 and T45 at achieved corrected fan speed within the solved interval of 876.683 to 2002.921 rpm. Outside it the equilibrium line ends. An unplotted value indicates missing coverage.
+
+![Station temperatures and steady-state curves](Figures/Trajectory/Thermal1.png)
+
+*Figure 27.1. The equilibrium curves rise smoothly. During acceleration the gas heats before the fan reaches its final speed.*
+
+At PLA 60, 64 and 80 the equilibrium T45 values were 1840.99, 1927.75 and 2240.73 °R. In the first 15 s the largest positive departure from equilibrium was 105.89 °R on clean 60→64 and 375.27 °R on clean takeoff. The corresponding disturbed values were 65.16 and 246.95 °R. These departures describe the normal dynamics as well as the disturbance. Treating the equilibrium curve as a ceiling would constrain even the reference acceleration.
+
+### 27.2 Selected fuel and measured temperature
+
+The model uses a scheduled T45 reference of 2241 °R under this condition. The separate maximum parameter is 2414 °R. The recorded controller error matches 255/256 times the difference between the reference and sensor within 0.001 in these traces. Sections 24 and 26 therefore report a scaled control signal. A station excursion must be calculated directly from the station temperature.
+
+![Thrust and selector timing on takeoff](Figures/Trajectory/Thermal2.png)
+
+*Figure 27.2. The horizontal line in the temperature panels is the scheduled reference. Green vertical markers show first T45 selection. The disturbance ends at 15 s.*
+
+| Clean C2-RM event | Elapsed seconds |
+|---|---:|
+| Acceleration limiter selected | 0.025 |
+| Temperature controller selected | 2.425 |
+| First logged sample at or above 95% thrust | 4.870 |
+| First station T45 sample at or above 2241 °R | 7.030 |
+| Maximum station T45 | 8.185 |
+| First sensor sample at or above 2241 °R | 8.395 |
+
+At handover the station was at 2004.11 °R, the sensor at 1872.93 °R and thrust at 16,205.36 lbf. The temperature proposal was already restrictive 4.605 s before the station first reached the reference. In the first 15 s it governed 839 of 1,000 samples. The clean peak was only 1.029 °R above the reference. Limiter occupancy alone is a poor objective for optimization.
+
+With fuel loss the first temperature selection occurred at 4.855 s. Speed control regained authority briefly at 5.590 and 7.210 s. Temperature control remained selected from 7.615 s onward. Just after delivery recovered, station T45 reached 2293.710 °R at 15.010 s while the sensor indicated 2241.093 °R. The sensor peaked at 2266.039 °R at 15.985 s. The 0.975 s peak separation describes this event only.
+
+![Moderate commands with and without fuel loss](Figures/Trajectory/Thermal3.png)
+
+*Figure 27.3. Speed control retained authority throughout the post-command interval at PLA 60→64. The temperature peak after restoration reached 2003.24 °R.*
+
+The local C3 experiment reduced heating where the NASA temperature channel never took over. It tested a different objective from acceleration at the scheduled boundary.
+
+### 27.3 Forecast performance on the same C2-RM histories
+
+We evaluated the frozen models offline. Residual here is station minus prediction. This sign is opposite to the bias convention in §23. Forecasts made from zero through ten seconds were scored at their target times 150 ms later. Each column below is mean absolute T45 error in °R.
+
+| Maneuver | Held proposal | Sensor regression | Sensor held constant |
+|---|---:|---:|---:|
+| PLA 60→64 | 1.94 | 3.58 | 9.27 |
+| PLA 60→64 with loss | 57.99 | 21.45 | 8.75 |
+| Takeoff | 151.62 | 2.82 | 79.59 |
+| Takeoff with loss | 279.17 | 31.15 | 82.78 |
+
+![Aligned forecast residuals and restored fuel](Figures/Trajectory/Thermal4.png)
+
+*Figure 27.4. Top panels use time from lever movement. Lower panels use time relative to fuel restoration. Positive residuals mean the forecast was too low.*
+
+The proposal model assumes the proposed fuel persists. Selection and delivery can both break that assumption. The sensor regression was calibrated on a similar C1 takeoff. Its low clean mean masks a maximum underprediction of 140.76 °R. At the disturbed takeoff peak it underpredicted by 35.40 °R. No causal forecast can infer the exact time of an unannounced restoration from identical prior histories alone. These four histories were reused from §22 and add no independent runs to its count.
+
+## 28. Research decision and open comparisons
+
+We paused development of the C3 thermal governor. Its local benefit was real, but its fixed target prevented takeoff and its proposal model transferred poorly. The trajectory study used C2-RM. It cannot establish superiority or equivalence against C0 across the matrix. C1 reproduces C0 on the verified baseline trajectory. That check does not extend to every disturbance.
+
+Retain C1, C2 and C2-RM as comparators. The proposed next study would ask how much performance is attributable to tuning versus architecture, then examine adaptation under held-out model changes. Numerical optimization and model reference adaptive control remain proposals. No C4 model or adaptive results are claimed. The earlier thermal C4 concept is archived here to avoid conflating it with a future implementation.
+
+The four-controller results and the full thermal histories accompany the manuscript. The 44, 58 and 98 run counts describe overlapping campaigns and must not be added together.
+
+
 ## Appendix A. Numerical record of the 44 matrix simulations
 
 The case names match the saved MAT files. The suffix identifies the controller. Nominal means a 10% shortfall. Delay05 and Delay2 shift its onset by 0.5 and 2 s. Loss05 and Loss15 change its magnitude. Excess05 and Excess10 reverse the sign. Grid62, Grid66 and Down use the nominal shortfall. Clean denotes the corresponding zero-pulse control. FastRef and SlowRef alter only the reference time constant. The unchanged control rows appear once here.
@@ -1005,3 +1515,6 @@ The exporter shows mapped signals only. Check `Mapping.csv` for missing or ambig
 - [NASA AGTF30 model and setup files](https://github.com/nasa/AGTF30/tree/master/AGTF30) and [NASA T-MATS](https://github.com/nasa/T-MATS).
 
 - The simulation records and analysis scripts listed in Section 19 form the primary numerical evidence. Architecture figures A–D were exported from the local C1, C2, C2-IS and C2-RM Simulink subsystems. The calibration plot uses C2_points.csv. Figures 1–10 use the recorded tests and matrix summaries. No values were estimated from screenshots.
+
+
+

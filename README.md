@@ -6,7 +6,32 @@ How should a simulated turbofan controller distinguish expected speed lag during
 
 ![Tracking error and thrust excursion across the test matrix](docs/Figures/Matrix.png)
 
-## Explore the results
+## Latest study
+
+[Full manuscript](docs/AGTF30.md) · [Thermal figures (PDF)](docs/ThermalTrajectories.pdf) · [98-run results](matlab/Five/M.csv) · [Forecast errors](matlab/Five/Transfer.csv) · [Thermal data](matlab/Trajectory)
+
+C2 and C2-RM reached the clean simulated takeoff benchmark in 4.869 s. C1 crossed between samples on either side of five seconds. C2-IS and C3 missed the target. No controller reached it within five seconds during the additional fuel-loss experiment. This simulation does not establish FAA compliance.
+
+C3 lowered peak T45 on the clean 60→64 command but constrained higher thrust. We paused C3 after a 21-point equilibrium study and a comparison of measured and predicted temperature on four C2-RM histories. Optimization and adaptive control remain proposed research.
+
+![C2-RM takeoff trajectories](docs/Figures/Trajectory/Thermal2.png)
+
+### Reading and reproducing the campaigns
+
+Open docs/AGTF30.html offline for the complete illustrated paper. Sections 21–28 cover the temperature models, full comparison and research decision. The 44, 58 and 98 simulations are overlapping campaigns. The dashboard below covers the first campaign. Open docs/FourWay.html for the 58-run extension.
+
+| Folder in matlab | Saved evidence and entry points |
+|---|---|
+| FourWay | Run ReportMatrix for the four-controller comparison. Start60 and Start64 contain trim inputs. |
+| Takeoff | Timing, Protection, Selector and histories cover four controllers. Run RunTakeoff then AnalyzeTakeoff to repeat. |
+| Temperature | AnalyzeThermal and Forecast use the archived Thermal.mat. |
+| C3 | AGTF30_C3.slx adds the predictive governor to C2-RM. Compare and PredictorFigures reproduce the calibration study from archived evidence. |
+| Five | Study.mat contains 98 extracted histories. ChartsFive rebuilds plots and transfer scores. M, L and P contain metrics, selector events and temperature predictions. |
+| Trajectory | PlotThermal reads Thermal.mat without rerunning the engine. TrimThermal regenerates the equilibrium map. Thermal reads four raw C2-RM outputs from a fresh Five run. |
+
+For full simulation reruns use a disposable clone, set AGTF30_ROOT and TMATS_LIBRARY, and work in the relevant study folder. Run BatchFive, MatchFive, AnalyzeFive and ChartsFive in order. The two batch scripts skip previously saved per-run objects. Only the extracted histories are distributed for this campaign. The four-controller scripts and the original dashboard are historical snapshots. The current five-controller study uses the archived C3 fit without retraining. Figures and summaries can be regenerated separately.
+
+## Original 44-run study
 
 Download or clone the repository and open **docs/Explore.html** locally in a browser. It includes the time histories for the interactive plots. The dashboard uses every third sample for display. The tables use the full 15 ms records.
 
@@ -46,6 +71,7 @@ The trim workspace is generated locally because the original workspace embeds ab
 
 ## Provenance and scope
 
-The supplied Simulink systems are modified versions of NASA AGTF30. Changes include the independent PI branch, feedforward lookup, signal logging, and the IS and RM weighting subsystems. See the [upstream Apache 2.0 license](third-party/AGTF30-LICENSE). External engine and T-MATS libraries are dependencies. See [NASA’s control design report](https://ntrs.nasa.gov/citations/20170010711) for the underlying simulation.
+The supplied Simulink systems are modified versions of NASA AGTF30. Changes include the independent PI branch, feedforward lookup, signal logging, and the IS and RM weighting subsystems and the C3 predictive governor. See the [upstream Apache 2.0 license](third-party/AGTF30-LICENSE). External engine and T-MATS libraries are dependencies. See [NASA’s control design report](https://ntrs.nasa.gov/citations/20170010711) for the underlying simulation.
 
 This is a simulation study. No hardware, flight approval or engine operating limits are established.
+
