@@ -1,0 +1,31 @@
+Error using captureR (line 1)
+Error due to multiple causes.
+
+Error in Envelope (line 20)
+ disp(file);captureR
+ ^^^^^^^^^^^^^^^^^^^
+Caused by:
+    Error using captureR (line 1)
+    Invalid setting in 'AGTF30SysDyn/Actuators/FMV/1st order Actuator/Backlash' for parameter 'InitialOutput'.
+    
+    Error in Envelope (line 20)
+     disp(file);captureR
+     ^^^^^^^^^^^^^^^^^^^
+        Error using captureR (line 1)
+        The parameter supports only finite values.
+        
+        Error in Envelope (line 20)
+         disp(file);captureR
+         ^^^^^^^^^^^^^^^^^^^
+    Error using captureR (line 1)
+    Simulink detected an invalid parameter setting for block 'AGTF30SysDyn/Sensors/N1 sensor/1st order lag/Integrator'.
+    
+    Error in Envelope (line 20)
+     disp(file);captureR
+     ^^^^^^^^^^^^^^^^^^^
+        Error using captureR (line 1)
+        Parameter 'InitialCondition' is set to 'Not a Number (NaN)'. Change this value to a number having a 'double' type.
+        
+        Error in Envelope (line 20)
+         disp(file);captureR
+         ^^^^^^^^^^^^^^^^^^^

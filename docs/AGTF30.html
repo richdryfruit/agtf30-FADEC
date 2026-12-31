@@ -1,5 +1,5 @@
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AGTF30 | Controller research</title><style>body{max-width:1040px;margin:4% auto;padding:0 4%;color:#162e42;font:17px/1.65 Segoe UI,Arial}h1,h2,h3{line-height:1.22;color:#103753}h1{font-size:2.6em}h2{margin-top:2em;border-top:3px solid #00857f;padding-top:1em}h3{margin-top:2em;color:#036763}img{display:block;max-width:100%;margin:1.8em auto .7em}table{display:block;overflow:auto;border-collapse:collapse;font-size:.85em;font-variant-numeric:tabular-nums}th,td{padding:7px 10px;border-bottom:1px solid #cadbe0}th{color:white;background:#134464}tr:nth-child(even){background:#eff7f7}a{color:#006f75}pre{overflow:auto}em{color:#41586a}@media print{body{font-size:10pt}img,tr{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:7pt}}</style><h1 id="when-should-a-turbofan-controller-integrate-speed-error">When should a turbofan controller integrate speed error?</h1><aside><h2>Frozen C4.2 validation</h2><p>G36 was the only strict C4.2 finalist in training and validation. In ten validation maneuvers it reduced mean normalized fan-speed error by 21.46% and clean response time by 3.56% relative to C0. Mean clean thrust overshoot fell from 3.4864% to 2.6500%. Two disturbed maneuvers had larger thrust excursions.</p><a href="#c42">Read sections 29–36</a></aside><aside style="padding:20px;background:#e6f6f3"><strong>Five-controller update · 98 simulations</strong><p>C2 and C2-RM reached the clean takeoff benchmark. C3 reduced local heating but constrained high-power thrust. No controller met the five-second target with fuel loss.</p><a href="#five">Read the new study</a> · <a href="#temp">Temperature prediction</a> · <a href="#take">Takeoff</a> · <a href="#faa">FAA assessment</a> · <a href="#trajectory">Thermal trajectories and research decision</a></aside>
-<h2 id="abstract">Abstract</h2>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AGTF30 | Controller research</title><style>body{max-width:1040px;margin:4% auto;padding:0 4%;color:#162e42;font:17px/1.65 Segoe UI,Arial}h1,h2,h3{line-height:1.22;color:#103753}h1{font-size:2.6em}h2{margin-top:2em;border-top:3px solid #00857f;padding-top:1em}h3{margin-top:2em;color:#036763}img{display:block;max-width:100%;margin:1.8em auto .7em}table{display:block;overflow:auto;border-collapse:collapse;font-size:.85em;font-variant-numeric:tabular-nums}th,td{padding:7px 10px;border-bottom:1px solid #cadbe0}th{color:white;background:#134464}tr:nth-child(even){background:#eff7f7}a{color:#006f75}pre{overflow:auto}em{color:#41586a}@media print{body{font-size:10pt}img,tr{break-inside:avoid}h2,h3{break-after:avoid}table{font-size:7pt}}</style><h1 id="when-should-a-turbofan-controller-integrate-speed-error">When should a turbofan controller integrate speed error?</h1><aside><h2>Flight-envelope follow-up</h2><p>The 180-run follow-up found faster mean thrust response for G36 across 54 sampled flight conditions, but mean overshoot rose from 6.77% to 8.17% of the commanded step. Sections 37–42 separate the effects of feedforward, weighted integration and disturbance timing.</p><a href="#robust">Read the new study and download G36</a></aside><aside><h2>Frozen C4.2 validation</h2><p>G36 was the only strict C4.2 finalist in training and validation. In ten validation maneuvers it reduced mean normalized fan-speed error by 21.46% and clean response time by 3.56% relative to C0. Mean clean thrust overshoot fell from 3.4864% to 2.6500%. Two disturbed maneuvers had larger thrust excursions.</p><a href="#c42">Read sections 29–36</a></aside><aside style="padding:20px;background:#e6f6f3"><strong>Five-controller update · 98 simulations</strong><p>C2 and C2-RM reached the clean takeoff benchmark. C3 reduced local heating but constrained high-power thrust. No controller met the five-second target with fuel loss.</p><a href="#five">Read the new study</a> · <a href="#temp">Temperature prediction</a> · <a href="#take">Takeoff</a> · <a href="#faa">FAA assessment</a> · <a href="#trajectory">Thermal trajectories and research decision</a></aside>
+<h2 id="abstract">Abstract</h2><p>The frozen C4.2 design combined a 0.575 fuel blend with selective integration. In ten nominal validation commands, G36 reduced normalized speed error by 21.46% and mean clean peak from 3.49% to 2.65%. In a separate 54-condition sweep of PLA 60→64→60, normalized error fell 29.73% but overshoot increased in 60 of 108 paired transitions. Factorial tests show that weighting moderated feedforward-induced peaks. Delaying a fuel pulse by five seconds nearly eliminated the between-controller difference in incremental peak response for two tested directions.</p>
 <p>A turbofan that has just received a higher speed command will lag its target even when the equilibrium fuel prediction is accurate. A fan losing speed under an unchanged command may exhibit the same instantaneous error. We investigated whether a single integral state could respond differently to these two conditions in NASA’s Advanced Geared Turbofan 30,000 lbf simulation (AGTF30).</p>
 <p>An independently reconstructed proportional–integral controller reproduced all 404 shared baseline time histories for a large acceleration. In a smaller PLA 60 → 64 maneuver, replacing the fixed fuel bias with a scheduled equilibrium estimate reduced thrust rise time from 2.040 to 0.675 s but raised overshoot from 2.09% to 25.97% of the thrust change. Suppressing integration eliminated that excursion at the calibrated endpoints. An audit showed that the original gain sweep scaled two multiplicative factors. We report both the original and corrected experiments.</p>
 <p>Two subsequent designs weighted either the entire speed error (C2-IS) or only the expected command transient (C2-RM). On the undisturbed maneuver they reduced overshoot to 12.08% and 13.64%, respectively. At fixed throttle, RM reproduced conventional C2 speed and thrust histories exactly during a temporary fuel shortfall. IS accumulated 165.53 rpm·s of absolute speed error during the loss, compared with 116.64 rpm·s for C2 and RM.</p>
@@ -4414,7 +4414,286 @@ A        = 0.0774866141471026 lbm/s
 <p><strong>Retain G36 as the C4.2 simulation baseline.</strong> Relative to C0, mean normalized tracking error fell 21.46%, mean clean overshoot fell from 3.4864% to 2.6500% and normalized clean response time fell 3.56%. The time advantage narrowed from 6.92% in training. Compared with the faster C2-RM, G36 sacrifices response speed to reduce clean overshoot. No qualifying validation run had a protection witness among the seven tested controllers.</p>
 <p>This result answers the aggregate research question under the tested conditions. It leaves disturbed thrust peaks unresolved. The deterministic comparison provides no population confidence interval. No C4.2 altitude, Mach, thermal-offset, degradation, takeoff certification or hardware claim follows. The next study should freeze the present result, define a separate disturbed-excursion objective and reserve fresh operating conditions before any further fitting.</p>
 <p><a href="../matlab/Qualification/Sensitivity/LPC42/OpenG36.m">Open the full engine</a> · <a href="../matlab/Qualification/README.md">Setup guide</a> · <a href="../matlab/Qualification/Sensitivity/Validation/Freeze.csv">Freeze manifest</a> · <a href="../matlab/Qualification/Sensitivity/Validation/Summary.csv">Validation scores</a> · <a href="../matlab/Qualification/Sensitivity/Validation/Checks.csv">70 assessments</a> · <a href="../matlab/Qualification/Sensitivity/Validation/Relaxation.csv">Margin sensitivity</a> · <a href="../matlab/Qualification/Sensitivity/Validation/Score.m">Scoring code</a></p>
-</div><h2 id="appendix-a.numerical-record-of-the-44-matrix-simulations">Appendix A. Numerical record of the 44 matrix simulations</h2>
+</div><section id="robust"><h2 id="the-c4.2-implementation-and-its-limits">37. The C4.2 implementation and its limits</h2>
+<p><a href="https://github.com/richdryfruit/agtf30-FADEC/releases/download/v4.2.0/AGTF30-C4.2-G36.zip">Download C4.2 for MATLAB</a> · <a href="../matlab/C42/README.md">Setup and dependencies</a> · <a href="../matlab/Robust/Report.md">Analysis archive</a></p>
+<p>The first validation asked whether a fixed design could improve three aggregate objectives under nominal conditions. The follow-up asks whether that conclusion survives a change of environment, which terms produce the observed trade-off and whether a large peak necessarily implies worse disturbance rejection. We froze the original model throughout. These studies precede any adaptive control or engine deterioration experiment.</p>
+<p><img src="Figures/G36-layout.png" alt="G36 fuel path, from requested and sensed speed through the PI branches and selector interface" /></p>
+<p><em>Figure 40. The clean edition places the fuel lookup above the proportional and integral paths. The lower return carries the anti-windup correction. The gray initial-bias block is inactive. The initial fuel value is already included in the table expression.</em></p>
+<p><img src="Figures/G36-errors.png" alt="Command and tracking branches in the weighted integrator" /></p>
+<p><em>Figure 41. The upper residual compares the expected response with measured speed. The middle path weights the difference between command and expected speed. The lower path updates expected speed.</em></p>
+<p>The layout audit matched all 31 connected input ports in the pictured fuel controller. After labeling, we ran the downloadable files from an isolated directory with the installed NASA dependencies. The largest absolute differences from the archived G36 TR02 histories were 0 lbf in thrust, 0 percentage points in LPC margin and 0 lbm/s in selected fuel. This tests one maneuver and the supplied configuration.</p>
+<p><strong>Decision.</strong> Retain G36 as a sea-level research baseline. The improvement in clean overshoot from the earlier validation matrix did not transfer to the whole sampled grid. The frozen controller generally tracks speed and traverses the thrust step faster, but overshoot increases on 60 of 108 paired transitions.</p>
+<h2 id="what-the-flight-sweep-tested">38. What the flight sweep tested</h2>
+<p>The nominal envelope spans sea level to 40,000 ft and Mach 0 to 0.8 <a href="https://ntrs.nasa.gov/citations/20170011210">NASA/TM–2017-219569</a>. We used the installed AGTF30.inEnvelope polygon. Its altitude boundaries vary with Mach.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Mach</th>
+<th style="text-align: right;">Lower (ft)</th>
+<th style="text-align: right;">Midpoint (ft)</th>
+<th style="text-align: right;">Upper (ft)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5,000</td>
+<td style="text-align: right;">10,000</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">5,000</td>
+<td style="text-align: right;">10,000</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">12,500</td>
+<td style="text-align: right;">25,000</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.6</td>
+<td style="text-align: right;">1,000</td>
+<td style="text-align: right;">18,000</td>
+<td style="text-align: right;">35,000</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">2,000</td>
+<td style="text-align: right;">21,000</td>
+<td style="text-align: right;">40,000</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.8</td>
+<td style="text-align: right;">25,000</td>
+<td style="text-align: right;">32,500</td>
+<td style="text-align: right;">40,000</td>
+</tr>
+</tbody>
+</table>
+<p>Every point used ambient offsets −30, 0 and +30 °F relative to standard. C0 and G36 each completed 54 paired up/down simulations. Each run held PLA 60 until 20 s, increased to 64 over 0.1 s and returned to 60 at 40 s over 0.1 s. The model was run to 60 s at 15 ms. Results cover this command size and these sampled environments only.</p>
+<p>At Mach 0.6 and 0.7 on the lower boundary, direct initialization produced nonfinite initial conditions for all three temperatures. For these six cases the simulation started at Mach 0.5 at sea level with the same temperature offset, ramped Mach and altitude to target over 10 s, then held for 10 s before the test. All cases passed a 2% pre-step check on both speed and thrust over the last two seconds. Omitting the six approached conditions still gives 9.20% versus 7.62% mean overshoot for G36 and C0. The original initialization failures remain in the archive.</p>
+<p><strong>Measures.</strong> Use the C0 mean thrust from 18–20 and 38–40 s as common endpoints, reversing them for descent in PLA. Peak is the positive excursion past the target divided by the absolute thrust step. Response time measures first 10–90% crossings. Ratios are computed per transition before averaging. Speed IAE integrates absolute corrected fan-speed error over each 20 s leg. The final 5 s must remain within 2% of both step amplitudes without selector intervention. These common endpoints differ from the independently tabulated endpoints used for the ten-case validation.</p>
+<table>
+<thead>
+<tr>
+<th>Leg</th>
+<th style="text-align: right;">Pairs</th>
+<th style="text-align: right;">G36/C0 IAE</th>
+<th style="text-align: right;">G36/C0 time</th>
+<th style="text-align: right;">C0 peak</th>
+<th style="text-align: right;">G36 peak</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Acceleration</td>
+<td style="text-align: right;">54</td>
+<td style="text-align: right;">0.687</td>
+<td style="text-align: right;">0.762</td>
+<td style="text-align: right;">6.400%</td>
+<td style="text-align: right;">7.789%</td>
+</tr>
+<tr>
+<td>Deceleration</td>
+<td style="text-align: right;">54</td>
+<td style="text-align: right;">0.719</td>
+<td style="text-align: right;">0.789</td>
+<td style="text-align: right;">7.147%</td>
+<td style="text-align: right;">8.560%</td>
+</tr>
+<tr>
+<td>Both</td>
+<td style="text-align: right;">108</td>
+<td style="text-align: right;">0.703</td>
+<td style="text-align: right;">0.775</td>
+<td style="text-align: right;">6.774%</td>
+<td style="text-align: right;">8.175%</td>
+</tr>
+</tbody>
+</table>
+<p><img src="../matlab/Robust/Envelope.png" alt="Envelope comparison" /></p>
+<p>The upper speed breakpoint was 2002.9215 corrected rpm. The largest request was 2186.79. In 45 legs at 24 conditions at least one request left the lookup range. G36 clips the table at the endpoints. The reference peak averaged 13.90% there and G36 averaged 14.36%. Even inside the range the averages were 1.68% and 3.76%. Clipping alone cannot account for the regression. This grouping is observational and confounded by flight condition.</p>
+<p><strong>Limits.</strong> All 108 G36 legs and their paired C0 legs passed the absolute physical and final settling screens. Neither controller invoked a selector during the scored legs. Across the G36 legs, minimum fan/LPC/HPC margins were 9.44/13.41/17.76%, maximum T45 was 2276.75 °R, maximum fan/HP speeds were 2090.09/22081.33 rpm, and sensed Ps3 spanned 142.79–570.22 psia. The project screens are positive margins, T45 ≤2414 °R, speeds ≤2300/22500 rpm and Ps3 within 120–790 psia.</p>
+<p><strong>Relative margins.</strong> At least one component minimum was below C0 by more than 10⁻⁹ pp on 97 legs. Largest reductions were 0.083 pp fan, 0.492 pp LPC and 1.871 pp HPC. This is a C0-only comparison. Repeating the earlier two-reference strict rule would require C2-RM at each flight point. Absolute checks do not establish certification or global stability.</p>
+<p>At Mach 0.6, 18,000 ft, −30 °F, the acceleration took 0.915 s for G36 versus 2.790 s for C0, with 9.665% versus 0.163% peak. The largest absolute G36 excursion was 31.07% on deceleration at Mach 0.7, 40,000 ft and −30 °F. Distinguish worst regression from worst absolute outcome.</p>
+<p><a href="../matlab/Robust/Envelope.csv">Leg records</a> · <a href="../matlab/Robust/Paired.csv">Paired differences</a> · <a href="../matlab/Robust/Groups.csv">Groups</a></p>
+<h2 id="what-each-controller-feature-contributes">39. What each controller feature contributes</h2>
+<p>We varied two features independently. Turning off the feedforward contribution keeps the initial bias and sets the blend to zero. Turning off weighting sets the command weight to one, leaving the residual at unity. The two error terms then sum to the full speed error. No gain schedule, limiter, actuator or anti-windup setting changed. The ten existing VA cases were rerun for each configuration. All 40 passed the physical and functional checks. The G36 runs matched archived thrust histories within 0.000001 lbf.</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th style="text-align: right;">IAE / C0</th>
+<th style="text-align: right;">Clean peak</th>
+<th style="text-align: right;">Time / C0</th>
+<th style="text-align: right;">Disturbed IAE / C0</th>
+<th style="text-align: right;">Protection (s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Neither</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">3.486%</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.875</td>
+</tr>
+<tr>
+<td>Feedforward only</td>
+<td style="text-align: right;">0.742</td>
+<td style="text-align: right;">6.572%</td>
+<td style="text-align: right;">0.655</td>
+<td style="text-align: right;">0.873</td>
+<td style="text-align: right;">2.880</td>
+</tr>
+<tr>
+<td>Weight only</td>
+<td style="text-align: right;">1.166</td>
+<td style="text-align: right;">3.194%</td>
+<td style="text-align: right;">1.089</td>
+<td style="text-align: right;">1.094</td>
+<td style="text-align: right;">1.515</td>
+</tr>
+<tr>
+<td>G36</td>
+<td style="text-align: right;">0.785</td>
+<td style="text-align: right;">2.650%</td>
+<td style="text-align: right;">0.964</td>
+<td style="text-align: right;">0.858</td>
+<td style="text-align: right;">1.845</td>
+</tr>
+</tbody>
+</table>
+<p><img src="../matlab/Robust/Ablation.png" alt="Ablation" /></p>
+<p>IAE covers all ten cases. The peak and response columns cover the five clean cases. Mean post-disturbance recovery was 4.179 s for every configuration. These are the earlier validation maneuvers, so comparisons with the flight sweep also change the maneuver distribution. The configuration labeled “Neither” reproduces the C0 summary to displayed precision.</p>
+<p>Feedforward alone accelerated response but added 3.085 pp of overshoot. Adding weighting to that configuration removed 3.922 pp and increased the normalized response time by 0.309. Weighting alone removed only 0.293 pp. The difference of these effects is −3.629 pp, the factorial interaction. These results explain why rating the two features independently can mislead.</p>
+<h3 id="four-diagnostic-flight-conditions">Four diagnostic flight conditions</h3>
+<p>The second factorial experiment used four selected environments, with both legs in each of 16 new simulations. These targeted cases test mechanisms and were selected after seeing the flight sweep.</p>
+<table>
+<thead>
+<tr>
+<th>Acceleration</th>
+<th style="text-align: right;">Neither</th>
+<th style="text-align: right;">FF only</th>
+<th style="text-align: right;">Weight only</th>
+<th style="text-align: right;">G36</th>
+<th style="text-align: right;">G36 feedforward span (lbm/s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sea level, static, nominal</td>
+<td style="text-align: right;">2.09%</td>
+<td style="text-align: right;">6.85%</td>
+<td style="text-align: right;">1.89%</td>
+<td style="text-align: right;">2.05%</td>
+<td style="text-align: right;">0.07193</td>
+</tr>
+<tr>
+<td>Mach 0.8, 25,000 ft, nominal</td>
+<td style="text-align: right;">1.24%</td>
+<td style="text-align: right;">4.89%</td>
+<td style="text-align: right;">1.22%</td>
+<td style="text-align: right;">2.16%</td>
+<td style="text-align: right;">0.05795</td>
+</tr>
+<tr>
+<td>Mach 0.6, 18,000 ft, −30 °F</td>
+<td style="text-align: right;">0.16%</td>
+<td style="text-align: right;">18.10%</td>
+<td style="text-align: right;">0.15%</td>
+<td style="text-align: right;">9.67%</td>
+<td style="text-align: right;">0.10239</td>
+</tr>
+<tr>
+<td>Mach 0.8, 40,000 ft, +30 °F</td>
+<td style="text-align: right;">25.78%</td>
+<td style="text-align: right;">25.81%</td>
+<td style="text-align: right;">24.21%</td>
+<td style="text-align: right;">24.27%</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table>
+<p>At 18,000 ft, weighting offsets part of the feedforward overshoot. At 40,000 ft both references exceed the table range. Feedforward supplies a constant bias throughout the leg and almost no change in peak occurs when switching it on. The large peak even with neither feature points to a separate limitation in the baseline response.</p>
+<p><a href="../matlab/Robust/AblationCases.csv">Ablation cases</a> · <a href="../matlab/Robust/Contrasts.csv">Contrasts</a> · <a href="../matlab/Robust/Target.csv">Four diagnostic environments</a></p>
+<h2 id="mathematical-justification-and-numerical-checks">40. Mathematical justification and numerical checks</h2>
+<p>Across ten G36 histories the maximum absolute discrepancies in the weighted error identity, expected-speed update and fuel balance were 5.69 × 10⁻¹⁴ rpm, 1.14 × 10⁻¹³ rpm and 1.12 × 10⁻¹⁶ lbm/s or less. The maximum weighted command contribution was 28.54999985 rpm. <a href="../matlab/Robust/ProofChecks.csv">Numerical checks</a></p>
+<h3 id="why-g36-behaves-differently-during-a-command">Why G36 behaves differently during a command</h3>
+<p>Let r be requested corrected speed, y measured corrected speed and x expected speed. In the model, Ts = 0.015 s, τ = 0.685 s and H = 57.1 rpm. Let q = r − x, d = x − y and e = r − y = q + d.</p>
+<h4 id="exact-sampled-controller">Exact sampled controller</h4>
+<p>The delay stores x with initial value MWS.In.ssNc1. Its update is x[k+1] = x[k] + (1 − exp(−Ts/τ)) q[k]. The command weight is w = 1 / (1 + (q/H)²). With residual gain one, the speed signal entering the integral branch before anti-windup is</p>
+<p><strong>s = d + wq = e − q³/(H² + q²).</strong></p>
+<p>Thus the weighting subtracts a known function of reference history from the ordinary speed error. With reference held fixed, a perturbation of sensed speed still changes s by exactly −Δy. The weighting does not reduce feedback sensitivity to unexpected speed deviations at a given reference history. It also cannot tell whether d came from deterioration, a pulse, or a poor reference model.</p>
+<p><strong>Bound.</strong> Differentiate wq with respect to q. The derivative is (1 − (q/H)²)/(1 + (q/H)²)², so the maximum absolute command contribution is H/2 = 28.55 rpm. Only this contribution is bounded. Neither the total integrator input nor the fuel demand is thereby bounded.</p>
+<p><strong>Small commands.</strong> The correction is cubic near q = 0. Its first derivative vanishes at equilibrium. Under fixed schedules and with inactive limits, the local integral feedback gain is unchanged. The proportional path continues to act on the full error.</p>
+<p><strong>Large commands.</strong> After the command ends, q[k+n] = exp(−nTs/τ) q[k]. In the continuous approximation with constant Ki, an isolated step Q removes an integrated command contribution of Ki τ (Q − H atan(Q/H)). This follows by substituting dt = −τ dq/q into the integral of q³/(H² + q²). The expression is signed. The actual simulation uses a ramp, scheduled gains and anti-windup, so this integral illustrates the mechanism rather than predicting the measured peak.</p>
+<h4 id="fuel-balance-and-disturbance-sensitivity">Fuel balance and disturbance sensitivity</h4>
+<p>For table L, initial fuel b and fraction β, the nominal fuel request is b + β(L(r) − b) + Kp e + I. For a command change at fixed b, the feedforward term changes by β ΔL. If both requests lie above the last breakpoint, clipping makes ΔL zero. At equilibrium with no limiting and zero speed error, I must provide Wf_equilibrium − b − β(L(r) − b). This can absorb table bias while leaving a transient mismatch.</p>
+<p>For a local linear speed plant P, fixed PI feedback C and additive delivered-fuel perturbation v, collect command-only terms into F. With unity actuator approximation, y = P[C(r − y) + Fr + v]. Solving gives</p>
+<p><strong>y = P(C + F)r/(1 + PC) + Pv/(1 + PC).</strong></p>
+<p>Command shaping can move the nominal trajectory closer to its target before a pulse pushes it beyond the target. In this approximation changing F leaves the additive disturbance transfer unchanged. This is why we measure both total peak and the disturbed-minus-clean difference. In AGTF30 the actual schedules, multiple shafts, actuator dynamics and selector can invalidate superposition. This argument establishes neither global stability nor a guaranteed peak.</p>
+<h4 id="factorial-interpretation">Factorial interpretation</h4>
+<p>For any scalar metric J, define J00 (neither), J10 (feedforward only), J01 (weight only), J11 (both). The interaction is J11 − J10 − J01 + J00. It measures whether the effect of one feature changes in the presence of the other. The feature toggles keep the equilibrium initialization bias, gains and limiters unchanged. These deterministic contrasts describe the tested cases only.</p>
+<h2 id="disturbance-timing-and-the-meaning-of-overshoot">41. Disturbance timing and the meaning of overshoot</h2>
+<p>We repeated VA08 (60→64 with excess fuel) and VA10 (64→60 with fuel loss) across all four variants. Each direction also received an otherwise identical clean run and a pulse starting five seconds after command. The additional 16 simulations plus the eight simultaneous cases form 24 matched histories. The fixed pulse magnitude was 0.07748661415 lbm/s, 10% of the PLA 60 reference fuel, added or subtracted downstream of the fuel actuator for 15 s. A positive thrust progress value always means progress in the command direction.</p>
+<p><img src="../matlab/Robust/Disturbance.png" alt="Disturbance timing" /></p>
+<p>The dashed lines mark pulse onset and removal. Panels use different vertical scales. The table distinguishes two measurements over the 15 s pulse. Peak is the maximum excursion beyond the target. Increment is the maximum directional difference between the disturbed trajectory and that controller's own clean trajectory at the same instant. Both are normalized by the clean thrust step. The maxima need not occur at the same time.</p>
+<table>
+<thead>
+<tr>
+<th>Direction and onset</th>
+<th style="text-align: right;">Neither peak</th>
+<th style="text-align: right;">G36 peak</th>
+<th style="text-align: right;">Neither increment</th>
+<th style="text-align: right;">G36 increment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Up, simultaneous</td>
+<td style="text-align: right;">4.00%</td>
+<td style="text-align: right;">17.02%</td>
+<td style="text-align: right;">45.43%</td>
+<td style="text-align: right;">43.17%</td>
+</tr>
+<tr>
+<td>Up, 5 s later</td>
+<td style="text-align: right;">43.50%</td>
+<td style="text-align: right;">42.96%</td>
+<td style="text-align: right;">42.568%</td>
+<td style="text-align: right;">42.573%</td>
+</tr>
+<tr>
+<td>Down, simultaneous</td>
+<td style="text-align: right;">5.10%</td>
+<td style="text-align: right;">17.49%</td>
+<td style="text-align: right;">41.72%</td>
+<td style="text-align: right;">42.56%</td>
+</tr>
+<tr>
+<td>Down, 5 s later</td>
+<td style="text-align: right;">45.03%</td>
+<td style="text-align: right;">44.32%</td>
+<td style="text-align: right;">43.657%</td>
+<td style="text-align: right;">43.659%</td>
+</tr>
+</tbody>
+</table>
+<p>The delayed pulse arrived when thrust was already near target. Both controllers then showed large excursions. Delaying the pulse did not solve disturbance rejection. It reduced the difference between controllers to less than 0.006 pp in peak incremental response in these two examples.</p>
+<p><strong>Mechanism.</strong> During simultaneous acceleration G36 reached its disturbed peak 1.855 s after command. Its clean progress at that instant was 87.25%, and the pulse contributed another 29.77 percentage points, giving 117.02%. The baseline peaked at 3.070 s, when its clean progress was 95.47% and the pulse contributed only 8.53 points. At the first sample at or after 0.105 s the G36 fuel request had already risen by 0.0832 lbm/s versus 0.0061 for neither. The actuator disturbance acted in the same direction. Neither controller selected a protection branch during these pulses.</p>
+<p>Feedforward alone gave simultaneous peaks of 30.66% and 31.44%. Weighting alone gave 1.08% and 2.06%. Thus the command path is a useful target for reducing coincident peaks. The large delayed increments also reveal a shared feedback limitation. These two tests do not identify a unique plant fault or demonstrate robustness against gradual wear.</p>
+<p><strong>Next test.</strong> Hold the command fixed, vary pulse sign and onset across unseen flight points, then compare incremental peak, integral of incremental error and recovery separately from command overshoot. Recalibrate equilibrium fuel versus flight condition and test the blend against those metrics before interpreting reference residuals as health estimates.</p>
+<p><a href="../matlab/Robust/Pulses.csv">Pulse decomposition</a></p>
+<h2 id="conclusions-and-reproduction-notes">42. Conclusions and reproduction notes</h2>
+<p><strong>Conclusion.</strong> Retain G36 as the fixed reference for further research. The flight sweep supports a faster mean response for these commands but does not support a general reduction in overshoot. The factorial experiments attribute much of the simultaneous peak to feedforward and show that weighting moderates it. The delayed pulses expose a large disturbance response common to both designs. A reference residual alone cannot identify deterioration. An estimator will need independent evidence that distinguishes changes in engine health from normal flight-condition mismatch and unknown fuel delivery.</p>
+<p>The archive contains 180 completed simulations. E files cover the 108 envelope histories, A1–A10 contain 40 validation ablations, B files contain 16 targeted ablations, and A11–A14 contain 16 clean and delayed controls. Six original invalid initializations are recorded separately. Model indices in the E set are 1 for C0 and 2 for G36. In the A and B sets indices 1–4 mean neither, feedforward only, weighting only and both. Groups 0–5 mean all, acceleration, deceleration, beyond table, inside table and direct initialization only.</p>
+<p>Use MATLAB R2025b from matlab/Robust in the repository or from the extracted study folder. Run MapR, EvaluateR and PulseAnalysis in that order to regenerate analysis from saved traces. Original simulation drivers depend on the adjacent Qualification workspace and installed AGTF30/T-MATS. The analysis includes copies of the reference scores and G36 validation histories. Neither the open Simulink design nor the published controller was changed.</p>
+</section><h2 id="appendix-a.numerical-record-of-the-44-matrix-simulations">Appendix A. Numerical record of the 44 matrix simulations</h2>
 <p>The case names match the saved MAT files. The suffix identifies the controller. Nominal means a 10% shortfall. Delay05 and Delay2 shift its onset by 0.5 and 2 s. Loss05 and Loss15 change its magnitude. Excess05 and Excess10 reverse the sign. Grid62, Grid66 and Down use the nominal shortfall. Clean denotes the corresponding zero-pulse control. FastRef and SlowRef alter only the reference time constant. The unchanged control rows appear once here.</p>
 <h3 id="stage-resolved-tracking-and-fuel-delivery">Stage-resolved tracking and fuel delivery</h3>
 <p>Pulse and recovery IAE use rpm·s. Peak absolute speed error and integrated delivered fuel use the post-command window. Final error is a signed mean from 45 s onward. Recovery peak is the maximum absolute speed error after the nominal pulse end. A delayed pulse excludes the preceding command response from its pulse-only IAE.</p>
@@ -5818,7 +6097,3 @@ A        = 0.0774866141471026 lbm/s
 <li><p>The simulation records and analysis scripts listed in Section 19 form the primary numerical evidence. Architecture figures A–D were exported from the local C1, C2, C2-IS and C2-RM Simulink subsystems. The calibration plot uses C2_points.csv. Figures 1–10 use the recorded tests and matrix summaries. No values were estimated from screenshots.</p>
 </li>
 </ul>
-
-
-
-

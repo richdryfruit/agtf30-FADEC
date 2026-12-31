@@ -1,5 +1,20 @@
 # AGTF30 fuel control research
 
+## [Download C4.2 G36 for MATLAB](https://github.com/richdryfruit/agtf30-FADEC/releases/download/v4.2.0/AGTF30-C4.2-G36.zip)
+
+Extract the ZIP and run **OpenC42** in MATLAB. The bundle includes the full top-level Simulink model, labeled fuel controller, initialization data and a replay test. Requires working NASA AGTF30 and T-MATS installations. Tested in MATLAB and Simulink R2025b.
+
+[Quick start](matlab/C42/README.md) · [Release and checksums](https://github.com/richdryfruit/agtf30-FADEC/releases/tag/v4.2.0) · [Research paper](docs/AGTF30.md) · [180-run study](matlab/Robust/Report.md)
+
+![G36 feedback and feedforward controller](docs/Figures/G36-layout.png)
+
+## Latest results
+
+Across 54 flight conditions, G36 reduced average normalized speed error by 29.73% and response time by 22.48% for PLA 60→64→60. Overshoot increased in 60 of 108 paired transitions. The earlier nominal result below applies to a different maneuver matrix. The [factorial comparison](matlab/Robust/Ablation.csv) and [pulse timing experiment](matlab/Robust/Pulses.csv) explain the trade-off. These results are simulation evidence only.
+
+## Research history
+
+
 [Read the research manuscript](docs/AGTF30.md) · [Comparison data](docs/Data/Performance.csv) · [Engine extrema](docs/Data/Extrema.csv) · [Selector events](docs/Data/SelectorEvents.csv)
 
 How should a simulated turbofan controller distinguish expected speed lag during a throttle change from an unexpected fuel delivery error? This project compares scheduled PI, steady-state fuel feedforward, integral separation and a single integrator with reference-model weighting.
@@ -82,5 +97,3 @@ The trim workspace is generated locally because the original workspace embeds ab
 The supplied Simulink systems are modified versions of NASA AGTF30. Changes include the independent PI branch, feedforward lookup, signal logging, and the IS and RM weighting subsystems and the C3 predictive governor. See the [upstream Apache 2.0 license](third-party/AGTF30-LICENSE). External engine and T-MATS libraries are dependencies. See [NASA’s control design report](https://ntrs.nasa.gov/citations/20170010711) for the underlying simulation.
 
 This is a simulation study. No hardware, flight approval or engine operating limits are established.
-
-

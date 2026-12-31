@@ -4,3 +4,4 @@
 *.mat binary
 *.png binary
 matlab/Qualification/Sensitivity/Validation/*.csv -text
+matlab/C42/* -text
