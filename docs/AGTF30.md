@@ -1,6 +1,6 @@
 # When should a turbofan controller integrate speed error?
 
-**Latest results.** Sections 22–28 report the 98-run benchmark, 21 thermal operating points and the decision to pause C3. The original conclusions apply to the earlier experiments.
+**Latest results.** Sections 29–36 report the frozen C4.2 study. G36 was the only strict C4.2 finalist in training and validation. In ten validation maneuvers it reduced mean normalized fan-speed error by 21.46% and clean response time by 3.56% relative to C0. Mean clean thrust overshoot fell from 3.4864% to 2.6500%. Two disturbed maneuvers had larger thrust excursions.
 
 ## Abstract
 
@@ -1257,6 +1257,192 @@ Retain C1, C2 and C2-RM as comparators. The proposed next study would ask how mu
 The four-controller results and the full thermal histories accompany the manuscript. The 44, 58 and 98 run counts describe overlapping campaigns and must not be added together.
 
 
+## 29. C4.2 research question and study design
+
+Can an optimized reference-model PI controller achieve faster thrust response, lower tracking error and reduced thrust overshoot while preserving engine operating margins and minimizing avoidable reliance on protection controllers?
+
+C3 showed how a local temperature benefit could coexist with a loss of high-power thrust. We therefore returned to the fuel request upstream of the existing selector. C4 denotes the optimization study. C4.2 denotes the expanded search that produced G36. The thermal experiments remain a separate branch. The proposed particle-swarm campaign was stopped and contributes no observations to the results below.
+
+**Experimental unit.** One observation in the optimizer is a controller configuration run across eight training maneuvers. A trajectory contains many correlated samples and counts as one run. Every controller saw the same PLA commands, reference thrust endpoints and signed fuel disturbances within a maneuver. Tests used MATLAB R2025b, T-MATS 1.3.3 and the AGTF30 simulation at sea-level static conditions with zero temperature deviation. The nominal fixed step was 15 ms. The PLA transition started at 20 s and lasted 0.1 s. The last sample occurred at 49.995 s.
+
+| Set | Clean acceleration | Clean deceleration | Fuel disturbance |
+|---|---|---|---|
+| TR01–08 | 48→52, 60→64, 68→74, 52→64 | 64→60, 72→60 | TR07 holds 60, TR08 commands 60→64. Both lose 10% |
+| VA01–10 | 50→56, 58→66, 66→74 | 70→62, 64→52 | VA06–09 command 60→64 with +5%, +15%, −10%, +10% loss. VA10 commands 64→60 with +10% loss |
+
+A positive loss subtracts fuel. Its amplitude equals the stated fraction of the initial PLA 60 fuel flow. The signed pulse lasts 15 s from command onset except in VA09, where it starts 2 s later. These are fixed fuel offsets throughout the pulse. The percentage does not continuously rescale with the changing demand. The two reference controllers were characterized across both sets before optimization. Candidate selection used training scores only, so validation tests transfer to other commands under familiar environmental conditions. The reference cases were already known.
+
+### Why retain three objectives?
+
+We integrate absolute corrected fan-speed error from command onset to the last sample using trapezoidal quadrature. For thrust, define normalized progress as (F − F_initial)/(F_target − F_initial), with common clean endpoints. A deceleration therefore has positive progress. Response time is the interval between first sampled crossings of 10% and 90%. Overshoot is 100 times the positive part of peak progress minus one, expressed as a percentage of the commanded change. This measures undershoot below the target during deceleration.
+
+| Objective | Aggregation | Question |
+|---|---|---|
+| J1 | Mean of casewise IAE / C0 IAE over every case | How much speed error accumulates? |
+| J2 | Mean directional thrust overshoot in clean maneuvers | How far does thrust pass the target? |
+| J3 | Mean of casewise response time / C0 time in clean maneuvers | How rapidly does thrust traverse the command? |
+
+Each case carries equal weight. A constant-command disturbance has no command rise time. Recovery requires both outputs to stay inside 2% step bands through the end of the run, measured from pulse removal for disturbed tests. TR07 borrows the TR02 step amplitudes. A short first crossing can coexist with poor recovery.
+
+Across the six clean C0 training commands, raw IAE and response time had Pearson r = 0.0246 and Spearman ρ = −0.116. Removing one case moved r from −0.106 to 0.665 across the six omissions. Within TR01, varying C0 gains yielded r = 0.995 but seven discordant pairs. Changing maneuver and changing gains are distinct experiments. The small sample and rank reversals make either metric an unreliable substitute for the other.
+
+![Baseline correlation study](../matlab/Qualification/Correlation.png)
+
+*Figure 29. Baseline qualification. The small number of clean maneuvers limits inference from correlations.* [Reference scores](../matlab/Qualification/Scores.csv) · [Correlations](../matlab/Qualification/Correlations.csv)
+
+## 30. Gain sensitivity and protection authority
+
+We crossed proportional and integral schedule multipliers of 0.8, 1.0 and 1.2 independently for C0 and C2-RM. The 18 observations supplied 144 training histories. In C0, reducing only integral gain to 0.8 cut mean overshoot from 3.298% to 0.235% while the time ratio rose to 1.771. Raising both multipliers to 1.2 produced a time ratio of 0.695 and overshoot of 10.592%. Neither endpoint answered the research question.
+
+![Gain sensitivity](../matlab/Qualification/Sensitivity/Sensitivity.png)
+
+*Figure 30. Paired gain perturbations. A gain pair that reduces the peak can extend the transient.* [Grid](../matlab/Qualification/Sensitivity/Grid.csv) · [Casewise sensitivity](../matlab/Qualification/Sensitivity/Correlation.csv)
+
+### Acceptance protocol
+
+We kept the existing protection logic enabled. The automatic fuel request is upstream of the selector. The selected demand is downstream, and delivered fuel can differ again after the actuator and disturbance. A nonzero regulator code signals selector intervention. A gap between request and selected demand quantifies how strongly the selector intervenes.
+
+1. **Integrity and operating limits.** Check finite histories, the expected time grid, command and pulse, and regulator codes. Require full-history T45 ≤ 2414 °R, fan speed ≤ 2300 rpm, HP speed ≤ 22500 rpm, sensed Ps3 within 120–790 psia and positive fan, LPC and HPC margins. Record T4 and LP speed separately.
+2. **Function.** Require a positive finite response interval for steps and both outputs inside their 2% bands throughout the final five seconds with zero limiter samples there.
+3. **Strict preservation.** For each maneuver and component, subtract the smaller C0 or C2-RM full-history minimum from the candidate minimum. Require every reserve ≥ −10⁻⁹ percentage points. This is a paired project criterion. It can reject a run with substantial absolute surge margin.
+4. **Intervention review.** Compare duration, integrated absolute fuel gap, peak gap and regulator transitions separately with the larger paired reference value. Flag positive excess above 10⁻¹⁰. A feasible comparator is a witness of potentially avoidable intervention if it is no worse on every applicable performance and protection metric and strictly improves at least one protection measure. The comparison uses IAE alone for TR07. Absence of a witness depends on the observed candidate pool and cannot establish physical necessity.
+
+Class A clears these checks. Class B exceeds a protection budget. Class C has a witness. Class D fails a hard gate. Invalid histories are excluded. A finalist must also beat C0 strictly on all three aggregate objectives. Under this definition the two original schedules were the only class A designs in the sensitivity grid.
+
+![Selector interventions](../matlab/Qualification/Sensitivity/Protection/Episodes.png)
+
+*Figure 31. Protection episodes in the initial study.* [144 histories assessed](../matlab/Qualification/Sensitivity/Protection/Assessment.csv) · [Episode data](../matlab/Qualification/Sensitivity/Protection/Events.csv)
+
+## 31. Constrained multi-objective Bayesian optimization
+
+We fit separate searches for C0 and C2-RM, reusing nine initial observations each. The gain bounds were 0.2–4 times the original schedules. Each architecture received 12 additional evaluations, bringing the cumulative archive to 42 designs and 336 training histories. Reused observations count once.
+
+A Pareto comparison retains a feasible design when no other feasible design improves one objective without worsening another. To explore different compromises, the search rotated six weight vectors. For each objective it subtracted the observed minimum and divided by its range with minimum divisors of 0.02, 0.1 and 0.02. The scalar loss was the largest weighted deviation plus 0.05 times their sum. Matérn 5/2 Gaussian processes modeled this loss and transformed constraint slack. Acquisition multiplied estimated feasibility by expected improvement plus 0.005 times predictive standard deviation. The search alternated global sampling with local neighborhoods around feasible points.
+
+![Independent Bayesian search](../matlab/Qualification/Sensitivity/BO/Pareto.png)
+
+*Figure 32. Gain-only search. Each architecture retained only its seed under strict qualification. Each feasible front is therefore a singleton.* [Acquisition code](../matlab/Qualification/Sensitivity/BO/choose.m) · [Evaluations](../matlab/Qualification/Sensitivity/BO/Results.csv)
+
+The C2-RM seed improved J1 to 0.6324 and J3 to 0.5562 but increased J2 to 10.298%, compared with 3.298% for C0. The strict test rejected all 40 non-seed settings. This finite search cannot rule out other feasible gains. It motivated examining where the constraints bound and changing the shape of the fuel command.
+
+## 32. LPC margin and numerical resolution
+
+TR05 and TR06 decelerate toward PLA 60. TR07 holds that command through fuel loss. These trajectories approach similar final speeds along different paths. In TR06 the C0 LP shaft dropped from 5696.87 rpm before command to 4722.87 rpm at minimum margin and settled at 4738.66 rpm. The recorded bleed valve position was zero at those three instants. In TR07 the C2-RM shaft fell to 4627.32 rpm at the margin minimum. The small transient reserve differences depend on the path through the compressor map. These observations alone cannot isolate a single causal actuator.
+
+![LPC trajectory study](../matlab/Qualification/Sensitivity/LPC42/LPC.png)
+
+*Figure 33. Critical LPC trajectories.* [Map samples](../matlab/Qualification/Sensitivity/LPC42/Map.csv) · [Resolution study](../matlab/Qualification/Sensitivity/LPC42/Resolution.csv)
+
+We replayed the reference cases at 15, 7.5 and 3.75 ms. In TR07 the C2-RM minimum moved from 12.294382% to 12.299351% and 12.301781%. The 0.007400 percentage-point shift motivated a 0.01 pp review band for these cases. This band describes sensitivity to the numerical setup. It does not establish a safe engineering allowance. The exploratory 10% LPC screen was also kept separate from strict paired preservation.
+
+The decisive comparison repeats both sides at the same resolution. G36 tied the TR07 reference to numerical precision on both the coarse and fine grids. G24 lost 0.00335344 pp at 15 ms and 0.00365879 pp at 3.75 ms. Refinement preserved the sign and increased the deficit. We retained the strict gate for qualification and did not transfer the review band to validation.
+
+![Step refinement](../matlab/Qualification/Sensitivity/LPC42/Steps.png)
+
+*Figure 34. Resolution sensitivity of the three diagnostic maneuvers.* [Paired fine-grid checks](../matlab/Qualification/Sensitivity/LPC42/Fine.csv)
+
+## 33. C4.2 expands the search to command shaping
+
+A lookup table estimates equilibrium fuel for the requested corrected fan speed. During a step, the proportional branch also responds immediately to speed error. How much of the predicted equilibrium change should enter immediately? We introduced a blending factor β and computed the lookup-table output as
+
+**Wf_base = Wf_IC + β × (Wf_table − Wf_IC)**
+
+**Wf_request = Wf_base + P + I**
+
+The existing selector acts on the request. A zero blend restores the initial bias and a unit blend uses the full equilibrium table. This interpolation changes the command before the engine responds. The reference model still separates expected lag from residual tracking error. The integral state supplies the remaining equilibrium correction.
+
+| Design variable | Proposal interval | Frozen G36 |
+|---|---:|---:|
+| Kp schedule multiplier | 0.75–1.35 | 1 |
+| Ki schedule multiplier | 0.75–1.20 | 1 |
+| Reference time constant, s | 0.25–1.15 | 0.685 |
+| Feedforward fraction | 0.10–1.00 | 0.575 |
+| Residual weight | 0.65–1.30 | 1 |
+
+The expanded search reused 21 RM observations. G22–G25 were deliberate seeds. For G26–G33, each iteration sampled 12,000 normalized proposals, including restricted subspaces that held the original gains fixed. The algorithm removed near duplicates and scaled objectives by the C0 training values. A Matérn 5/2 surrogate with normalized length 0.62 modeled augmented maximum loss, LPC headroom above 10% and transformed preservation slack. The acquisition multiplied expected improvement plus 0.01 standard deviations by estimated screening probability and a preservation weight ranging from 0.35 to 1. This allowed exploration near a binding floor. Final decisions used simulated results and the original strict rules.
+
+G34–G39 were six targeted follow-ups. G36 came from this deliberate sweep, so the evidence supports a hybrid search rather than a claim that a Bayesian algorithm independently discovered a global optimum. The cumulative training archive covers 60 configurations and 480 histories including the earlier C0 trials.
+
+![Feedforward sweep](../matlab/Qualification/Sensitivity/LPC42/Blend.png)
+
+*Figure 35. Isolated variation of the feedforward fraction with original gains, reference-model time constant and residual weight.* [Proposal algorithm](../matlab/Qualification/Sensitivity/LPC42/Driver42.m) · [Focused sweep](../matlab/Qualification/Sensitivity/LPC42/FocusDriver.m)
+
+At β = 0.525 and 0.550, G35 and G22 passed the hard training gates but had protection witnesses. At 0.600, G37 reduced J1 to 0.7272 but failed strict preservation. At 0.575, G36 retained class A and improved all three objectives. It was the sole strict training finalist. The change relative to C2-RM lies in the fuel blend. NASA’s gain schedules remain at their original scale.
+
+![Training response comparison](../matlab/Qualification/Sensitivity/LPC42/G36.png)
+
+*Figure 36. G36 training behavior.* [All training classifications](../matlab/Qualification/Sensitivity/LPC42/Comparison.csv) · [Per-case evidence](../matlab/Qualification/Sensitivity/LPC42/Assessment.csv)
+
+## 34. Frozen validation
+
+Before validation, we recorded SHA-256 checksums for the full G36 model, candidate parameter files and training tables. The standalone model reproduced training TR02 with zero recorded maximum difference in thrust, LPC margin and demanded fuel. We then ran seven controllers across ten maneuvers without changing gains. Fresh reference thrust, speed error, selected fuel and regulator histories matched the archived arrays exactly. All 70 histories passed physical and functional checks.
+
+| Controller | J1 ↓ | J2 (%) ↓ | J3 ↓ | Protection (s) | Class | Main finding |
+|---|---:|---:|---:|---:|:---:|---|
+| C0 | 1.0000 | 3.4864 | 1.0000 | 1.875 | A | Reference |
+| C2-RM | 0.7075 | 6.2712 | 0.5878 | 3.405 | A | Fastest, largest clean peak average |
+| G22 | 0.7956 | 2.6293 | 0.9849 | 1.710 | D | VA07 and VA10 margins |
+| G24 | 0.8154 | 2.6001 | 0.7962 | 2.190 | D | VA07 HPC margin |
+| G39 | 0.7709 | 3.8033 | 0.8306 | 2.310 | B | VA05 duration and J2 |
+| G35 | 0.8062 | 2.6092 | 1.0098 | 1.545 | D | VA07 and VA10 margins, J3 |
+| **G36** | **0.7854** | **2.6500** | **0.9644** | **1.845** | **A** | **Sole strict finalist** |
+
+![Validation objectives](../matlab/Qualification/Sensitivity/Validation/Results.png)
+
+*Figure 37. Clean peaks and times use five cases. Tracking and total intervention cover all ten. The 0.030 s protection reduction from C0 is only two nominal samples.*
+
+| Clean case | C0 time (s) | G36 time (s) | C0 peak (%) | G36 peak (%) |
+|---|---:|---:|---:|---:|
+| VA01 | 1.860 | 1.860 | 8.923 | 6.781 |
+| VA02 | 2.325 | 2.190 | 0.199 | 0.013 |
+| VA03 | 2.595 | 2.265 | 0.197 | 0.116 |
+| VA04 | 2.400 | 2.355 | 1.264 | 0.958 |
+| VA05 | 2.310 | 2.370 | 6.850 | 5.382 |
+
+G36 reduced the peak in every clean maneuver. It responded faster in three and matched one. VA05 took 60 ms longer. Its lowest fan, LPC and HPC margins were approximately 6.95%, 10.334% and 22.75%. Maximum T45 reached 2125.05 °R, fan speed 1882.92 rpm and HP speed 20975.37 rpm. Sensed Ps3 ranged from 224.56 to 488.15 psia. A zero minimum paired reserve means G36 touched a reference floor. It does not imply zero absolute surge margin.
+
+![All validation histories](../matlab/Qualification/Sensitivity/Validation/Thrust.png)
+
+*Figure 38. Fuel offsets occupy the shaded intervals. VA07 shows the large excursion following fuel restoration. VA08 and VA10 expose the cost of the faster response in some disturbed cases.*
+
+### Disturbance rejection
+
+| Controller | Disturbed IAE / C0 | Mean recovery (s) |
+|---|---:|---:|
+| C0 | 1.0000 | 4.179 |
+| C2-RM | 0.8667 | 4.179 |
+| G22 | 0.8610 | 4.179 |
+| G24 | 1.0022 | 5.415 |
+| G39 | 0.8680 | 4.179 |
+| G35 | 0.8640 | 4.179 |
+| G36 | 0.8583 | 4.179 |
+
+G36 achieved the lowest mean disturbed speed-error ratio. Its average recovery matched C0. Yet in VA08 the thrust excursion increased from 4.000% to 17.018%, and in VA10 from 5.098% to 17.493%. VA07 reached about 63.41% of the commanded thrust change for both controllers. These percentages use the step amplitude as denominator. J2 excluded all three events. Better integrated speed tracking cannot guarantee a lower instantaneous thrust excursion.
+
+## 35. How much margin relaxation would change the decision?
+
+![Shortfalls relative to paired minima](../matlab/Qualification/Sensitivity/Validation/Margins.png)
+
+*Figure 39. Training and validation use different vertical scales. Values are percentage points below paired floors.*
+
+| Candidate | Fan, pooled | LPC, pooled | HPC, pooled | Validation alone | Uniform pooled allowance |
+|---|---:|---:|---:|---:|---:|
+| G24 | 0.003148063 | 0.003353442 | 0.000016296 | 0.000013022 | 0.003353442 |
+| G39 | 0.000248857 | 0.001039710 | 0 | 0 | 0.001039710 |
+
+Allowances round upward at nine decimal places and cover the nominal grid. G24 binds on TR07 LPC, G39 on TR06 LPC. Including the separate refined TR07 replay would raise the observed G24 requirement to at least 0.003658791 pp. No equivalent refined G39 result is claimed. These are sensitivity calculations. We did not modify acceptance thresholds.
+
+G24 would clear the nominal paired floors with the stated allowance. Its mean disturbed recovery was 1.236 s slower than C0. G39 already clears validation margins, but VA05 used 2.205 s of protection against the 2.160 s paired cap. Its clean overshoot also exceeded C0. Margin relaxation cannot resolve either issue.
+
+## 36. Conclusion and reproducibility
+
+**Retain G36 as the C4.2 simulation baseline.** Relative to C0, mean normalized tracking error fell 21.46%, mean clean overshoot fell from 3.4864% to 2.6500% and normalized clean response time fell 3.56%. The time advantage narrowed from 6.92% in training. Compared with the faster C2-RM, G36 sacrifices response speed to reduce clean overshoot. No qualifying validation run had a protection witness among the seven tested controllers.
+
+This result answers the aggregate research question under the tested conditions. It leaves disturbed thrust peaks unresolved. The deterministic comparison provides no population confidence interval. No C4.2 altitude, Mach, thermal-offset, degradation, takeoff certification or hardware claim follows. The next study should freeze the present result, define a separate disturbed-excursion objective and reserve fresh operating conditions before any further fitting.
+
+[Open the full engine](../matlab/Qualification/Sensitivity/LPC42/OpenG36.m) · [Setup guide](../matlab/Qualification/README.md) · [Freeze manifest](../matlab/Qualification/Sensitivity/Validation/Freeze.csv) · [Validation scores](../matlab/Qualification/Sensitivity/Validation/Summary.csv) · [70 assessments](../matlab/Qualification/Sensitivity/Validation/Checks.csv) · [Margin sensitivity](../matlab/Qualification/Sensitivity/Validation/Relaxation.csv) · [Scoring code](../matlab/Qualification/Sensitivity/Validation/Score.m)
+
+
 ## Appendix A. Numerical record of the 44 matrix simulations
 
 The case names match the saved MAT files. The suffix identifies the controller. Nominal means a 10% shortfall. Delay05 and Delay2 shift its onset by 0.5 and 2 s. Loss05 and Loss15 change its magnitude. Excess05 and Excess10 reverse the sign. Grid62, Grid66 and Down use the nominal shortfall. Clean denotes the corresponding zero-pulse control. FastRef and SlowRef alter only the reference time constant. The unchanged control rows appear once here.
@@ -1515,6 +1701,3 @@ The exporter shows mapped signals only. Check `Mapping.csv` for missing or ambig
 - [NASA AGTF30 model and setup files](https://github.com/nasa/AGTF30/tree/master/AGTF30) and [NASA T-MATS](https://github.com/nasa/T-MATS).
 
 - The simulation records and analysis scripts listed in Section 19 form the primary numerical evidence. Architecture figures A–D were exported from the local C1, C2, C2-IS and C2-RM Simulink subsystems. The calibration plot uses C2_points.csv. Figures 1–10 use the recorded tests and matrix summaries. No values were estimated from screenshots.
-
-
-

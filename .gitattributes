@@ -3,3 +3,4 @@
 *.slx binary
 *.mat binary
 *.png binary
+matlab/Qualification/Sensitivity/Validation/*.csv -text

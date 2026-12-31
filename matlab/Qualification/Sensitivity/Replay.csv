@@ -1,0 +1,17 @@
+Case,ID,MaxThrustDiff,MaxSpeedErrorDiff,MaxDemandDiff,AuthorityMismatches
+TR01,C0,0,0,0,0
+TR02,C0,0,0,0,0
+TR03,C0,0,0,0,0
+TR04,C0,0,0,0,0
+TR05,C0,0,0,0,0
+TR06,C0,0,0,0,0
+TR07,C0,0,0,0,0
+TR08,C0,0,0,0,0
+TR01,RM,0,0,0,0
+TR02,RM,0,0,0,0
+TR03,RM,0,0,0,0
+TR04,RM,0,0,0,0
+TR05,RM,0,0,0,0
+TR06,RM,0,0,0,0
+TR07,RM,0,0,0,0
+TR08,RM,0,0,0,0

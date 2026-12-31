@@ -6,7 +6,15 @@ How should a simulated turbofan controller distinguish expected speed lag during
 
 ![Tracking error and thrust excursion across the test matrix](docs/Figures/Matrix.png)
 
-## Latest study
+## C4.2 validation
+
+G36 was the only strict C4.2 finalist in training and validation. In ten validation maneuvers it reduced mean normalized fan-speed error by 21.46% and clean response time by 3.56% relative to C0. Mean clean thrust overshoot fell from 3.4864% to 2.6500%. Two disturbed maneuvers had larger thrust excursions.
+
+[Updated paper](docs/AGTF30.md) · [Open G36](matlab/Qualification/README.md) · [Validation data](matlab/Qualification/Sensitivity/Validation/Checks.csv)
+
+![Validation](matlab/Qualification/Sensitivity/Validation/Results.png)
+
+## Earlier thermal study
 
 [Full manuscript](docs/AGTF30.md) · [Thermal figures (PDF)](docs/ThermalTrajectories.pdf) · [98-run results](matlab/Five/M.csv) · [Forecast errors](matlab/Five/Transfer.csv) · [Thermal data](matlab/Trajectory)
 
@@ -74,4 +82,5 @@ The trim workspace is generated locally because the original workspace embeds ab
 The supplied Simulink systems are modified versions of NASA AGTF30. Changes include the independent PI branch, feedforward lookup, signal logging, and the IS and RM weighting subsystems and the C3 predictive governor. See the [upstream Apache 2.0 license](third-party/AGTF30-LICENSE). External engine and T-MATS libraries are dependencies. See [NASA’s control design report](https://ntrs.nasa.gov/citations/20170010711) for the underlying simulation.
 
 This is a simulation study. No hardware, flight approval or engine operating limits are established.
+
 
