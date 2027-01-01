@@ -4,6 +4,8 @@
 
 [Download the clean G36 model and setup files](https://github.com/richdryfruit/agtf30-FADEC/releases/download/v4.2.0/AGTF30-C4.2-G36.zip) · [Release notes](https://github.com/richdryfruit/agtf30-FADEC/releases/tag/v4.2.0)
 
+**Engine health study.** Sections 43–44 explain why speed tracking can conceal deterioration and list the 20 nominal AGTF30 map scalars. [Jump to the inventory](#44-d1-nominal-agtf30-component-map-inventory).
+
 ## Abstract
 
 A turbofan that has just received a higher speed command will lag its target even when the equilibrium fuel prediction is accurate. A fan losing speed under an unchanged command may exhibit the same instantaneous error. We investigated whether a single integral state could respond differently to these two conditions in NASA’s Advanced Geared Turbofan 30,000 lbf simulation (AGTF30).
@@ -18,7 +20,7 @@ The frozen C4.2 design combined a 0.575 fuel blend with selective integration. I
 
 **Keywords**  Geared turbofan · fuel scheduling · integral separation · reference model · disturbance rejection · compressor operability
 
-**Reading guide.** Sections 1–6 reconstruct the controller and calibrate its fuel schedule. Sections 7–10 diagnose the overshoot and correct the gain experiment. Sections 11–14 develop and test weighted integration. Sections 15–17 compare the six experiment families and engine extrema. Sections 18–20 discuss validity, reproducibility and conclusions. Sections 21–28 examine temperature prediction and high-power operation. Sections 29–36 cover the constrained search and frozen validation. Sections 37–42 test transfer, explain the controller mathematically and isolate disturbance timing. The appendices retain earlier records.
+**Reading guide.** Sections 1–6 reconstruct the controller and calibrate its fuel schedule. Sections 7–10 diagnose the overshoot and correct the gain experiment. Sections 11–14 develop and test weighted integration. Sections 15–17 compare the six experiment families and engine extrema. Sections 18–20 discuss validity, reproducibility and conclusions. Sections 21–28 examine temperature prediction and high-power operation. Sections 29–36 cover the constrained search and frozen validation. Sections 37–42 test transfer, explain the controller mathematically and isolate disturbance timing. Sections 43–44 explain the limits of health estimation and document the nominal AGTF30 component map scalars. The appendices retain earlier records.
 
 A follow-up study tested a predictive fuel governor on the clean PLA 60 to 64 step. C3 lowered peak T45 by 24.30 °R and thrust overshoot by 7.97 percentage points while increasing rise time by 0.345 s. The controller exceeded its experimental soft target by 5.78 °R. [Section 21](#thermal-study) reports the prediction errors, matched interventions and closed-loop evidence.
 
@@ -1601,6 +1603,54 @@ Feedforward alone gave simultaneous peaks of 30.66% and 31.44%. Weighting alone 
 The archive contains 180 completed simulations. E files cover the 108 envelope histories, A1–A10 contain 40 validation ablations, B files contain 16 targeted ablations, and A11–A14 contain 16 clean and delayed controls. Six original invalid initializations are recorded separately. Model indices in the E set are 1 for C0 and 2 for G36. In the A and B sets indices 1–4 mean neither, feedforward only, weighting only and both. Groups 0–5 mean all, acceleration, deceleration, beyond table, inside table and direct initialization only.
 
 Use MATLAB R2025b from matlab/Robust in the repository or from the extracted study folder. Run MapR, EvaluateR and PulseAnalysis in that order to regenerate analysis from saved traces. Original simulation drivers depend on the adjacent Qualification workspace and installed AGTF30/T-MATS. The analysis includes copies of the reference scores and G36 validation histories. Neither the open Simulink design nor the published controller was changed.
+
+## 43. D0 — What can the tracking residual tell us about deterioration?
+
+A persistent speed error can disappear even while an engine deteriorates. At a steady operating point with the selector inactive, the integral state can supply the difference between the fuel table prediction and the fuel the engine needs. Two engines can therefore reach the same corrected fan speed while requiring different fuel flows. Comparing speed alone would miss that difference. Comparing fuel alone would leave ambiguity between a change in engine efficiency and a change in the fuel actually delivered.
+
+Section 41 provides a useful control experiment. With no change in the simulated engine's health, moving the disturbance onset changed the thrust peak substantially. When we compared each response with its own clean trajectory, the delayed incremental peaks differed by less than 0.006 percentage points between G36 and the configuration with both features disabled. A large peak by itself is weak evidence of component wear.
+
+NASA's [C-MAPSS40k simulation](https://ntrs.nasa.gov/citations/20100037767) provides a precedent for representing deterioration through component health parameters. [NASA's study of aircraft engine performance estimation](https://ntrs.nasa.gov/citations/20100006915) addresses the harder inverse problem of inferring more health parameters than the available measurements can independently resolve. Its reduced-order approach motivates a distinction between estimating enough information to predict performance and identifying a particular physical fault.
+
+For G36, the first question is whether the measurements distinguish candidate changes at a matched flight condition. A comparison should record commanded and delivered fuel separately, together with spool speeds, pressure, temperature and simulated net thrust. Thrust and internal engine states can serve as evaluation channels even if an onboard estimator would lack access to them. The estimator should be scored using only the channels it actually receives.
+
+## 44. D1 nominal AGTF30 component map inventory
+
+The MATLAB workspace export for the released G36 configuration contained four map scalars for each of five rotating components. We cross-checked all 20 field names against the external AGTF30_eng.mdl model. The table reports the nominal values stored in the workspace. It establishes the starting configuration for sensitivity tests.
+
+| Component | Efficiency scalar | Corrected flow scalar | Pressure ratio scalar | Corrected speed scalar |
+|---|---:|---:|---:|---:|
+| Fan | 1.036257 | 0.768426 | 0.769231 | 2359.983186 |
+| Low-pressure compressor | 1.019486 | 0.300704 | 4.374453 | 6398.399938 |
+| High-pressure compressor | 0.994014 | 0.132800 | 0.595594 | 18242.834381 |
+| High-pressure turbine | 0.998392 | 0.195100 | 0.773898 | 3.708724 |
+| Low-pressure turbine | 1.028756 | 0.157300 | 1.540753 | 1.430948 |
+
+**How to read the table.** The fan's efficiency scalar of 1.036257 is a map calibration factor. Reading it as 103.6257% physical efficiency would be incorrect. Likewise, a fractional change in the corrected-flow scalar does not imply the same fractional change in the measured engine mass flow. The operating point also shifts when the component interacts with the rest of the engine.
+
+The following read-only check reproduces the inventory from the [release input file](../matlab/C42/C42Input.mat). Run it from the repository root. The column order matches the table.
+
+~~~matlab
+data = load(fullfile('matlab','C42','C42Input.mat'),'initial');
+components = {'FAN','LPC','HPC','HPT','LPT'};
+fields = {'s_Eff','s_Wc','s_PR','s_Nc'};
+values = zeros(numel(components),numel(fields));
+for i = 1:numel(components)
+    for j = 1:numel(fields)
+        values(i,j) = data.initial.(components{i}).(fields{j});
+    end
+end
+
+disp(array2table(compose('%.6f',values),'RowNames',components,'VariableNames',fields))
+~~~
+
+### What remains to be established
+
+The 20 bindings do not establish 20 independent, observable deterioration mechanisms. A sensitivity probe should first confirm which scalars affect the recorded outputs. A subsequent identification study should test whether two different perturbations produce distinguishable responses after sensor uncertainty and flight condition are taken into account. A fuel-delivery fault and a sensor bias should be separate comparison cases.
+
+For a future adaptive-control experiment, report two scores separately. The first measures recovery of the healthy thrust transient, including the fuel, temperature and surge-margin cost. The second measures how accurately the estimator recovers the known injected health change. A controller may improve the first score without improving the second.
+
+**Evidence boundary.** This inventory does not calibrate wear against flight cycles, establish fleet deterioration ranges or demonstrate adaptive recovery. The performance results through Section 42 apply to the nominal engine and the disturbances specified there.
 
 ## Appendix A. Numerical record of the 44 matrix simulations
 
