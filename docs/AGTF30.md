@@ -48,20 +48,24 @@ The work follows the simulated engine and control architecture described by [Cha
 
 These questions were developed in sequence. The later experiments reuse information learned from the earlier ones. They constitute exploratory comparisons, including repeated controls, rather than independent confirmation on a preregistered validation set.
 
-## 2. Controller definitions and evidence
+## 2. Controller identification and evidence status
 
-| ID | Configuration | Evidence status |
+| ID | Controller or study | Evidence status |
 |---|---|---|
-| C0 | Supplied AGTF30 controller | Reference run archived |
-| C1 | Independently wired PI with original schedules, bias and protection logic | Large-run equivalence and small-ramp comparison completed |
+| C0 | NASA AGTF30 scheduled PI and protection logic | Reference controller for reconstruction, optimization and the flight sweep |
+| C1 | Independently wired PI with original schedules, bias and protection logic | Implemented and benchmarked. Exact equivalence verified on the baseline trajectory |
 | C2 | Equilibrium fuel schedule plus PI correction | Trim map, closed-loop comparison, integral ablation and sensitivity experiments completed |
 | C2-IS | Integral separation applied to the entire speed error | Implemented and tested |
 | C2-RM | Reference model with a single weighted integrator | Implemented and tested |
-| C3 | Numerical optimization of controller parameters | Proposed |
-| C4 | Bayesian search over controller parameters | Proposed alternative optimizer |
-| C5 | Model-reference adaptive augmentation | Proposed research extension |
+| C3 | Predictive thermal governor added to C2-RM | Implemented and evaluated. Development paused after high-power tests (Sections 21–28) |
+| C4 | Constrained multi-objective Bayesian optimization of C0 and C2-RM gain schedules | Gain-only search completed. Only the original schedule in each family passed strict qualification (Sections 29–32) |
+| C4.2 | Expanded search over gains, reference dynamics and fuel blending | Completed. G36 was the sole strict finalist in training and nominal validation (Sections 33–36) |
+| G36 | C4.2 controller with the original gain schedules, 0.575 fuel blend, 0.685 s reference time constant and unit residual weight | [Released as v4.2.0](https://github.com/richdryfruit/agtf30-FADEC/releases/tag/v4.2.0). Follow-up testing found higher overshoot on 60 of 108 paired transitions (Sections 37–42) |
+| C5 | Model reference adaptive control (MRAC) | Proposed. No adaptive-controller performance is reported |
 
-The letters A through F distinguish settings within C2. The experiment name must accompany each letter because the original and corrected sweeps assign different physical gains to the same intermediate rows. C3 and C4 identify tuning procedures under consideration. They have no measured performance in this study.
+C4 identifies the optimization study. C4.2 expanded the search, and G36 identifies the selected implementation. The G numbers index candidate settings within a controller family. In this paper the shortlisted G22, G24, G35, G36 and G39 all belong to C2-RM. D0 and D1 identify the engine-health investigation in Sections 43–44.
+
+The letters A through F distinguish settings within the early C2 gain sweeps. Specify the sweep when citing a letter because the original and corrected sweeps assign different physical gains to the same intermediate rows. The later A–D qualification classes describe acceptance outcomes.
 
 ## 3. Verification of C1 against the NASA baseline
 
@@ -102,8 +106,8 @@ The fan minimum occurred before the command changed. Both compressor minima occu
 | Solver step | `MWS.In.Ts` |
 | Fan-speed PI sample time | `MWS.In.Ts` in the local controller block |
 | Configured time increment | `MWS.In.Ts` = 0.015 s (15 ms) |
-| Stop time | `MWS.In.t(end)` = 50 s. Last thrust sample at 49.995 s. |
-| AGTF30 revision | **[FILL IN]** Commit ID or archived model filename and date |
+| Baseline stop time | `MWS.In.t(end)` = 50 s. Last thrust sample at 49.995 s. The flight sweep in Section 38 used 60 s runs |
+| Upstream AGTF30 revision | Original installation commit was not recorded. The [C4.2 manifest](../matlab/Qualification/Sensitivity/Validation/Freeze.csv) identifies the frozen project model and inputs separately |
 
 The MATLAB version listing and model queries establish the software and solver settings. The local model and setup files establish the controller parameters and default time increment.
 
@@ -427,7 +431,7 @@ The initial proposal used two integral branches, with a second branch switching 
 | C2-IS | g(e) | Attenuation depends on total error |
 | C2-RM | g(e_c) + γ e_d | Full scheduled gain when γ = 1 and e_c = 0 |
 
-All experiments in the weighted-controller study set γ to one. Each variant retains the scalar scheduled Ki after the two schedule components have been combined, the proportional path, the equilibrium table and the request–demand feedback.
+The initial weighted-controller comparisons used γ = 1. Section 33 subsequently varied the residual weight and retained γ = 1 for G36. Each variant retains the scalar scheduled Ki after the two schedule components have been combined, the proportional path, the equilibrium table and the request–demand feedback.
 
 ```text
 request[k] = FF[k] + Kp[k] e[k] + I[k]
@@ -703,15 +707,15 @@ The most useful result is the dependence of the controller ranking on the sign a
 
 RM is a defensible candidate for further study when both thrust excursions and disturbance response matter. A designer prioritizing absolute speed error during large fuel deficits would have reason to retain conventional C2 as a benchmark. A designer prioritizing overshoot on clean acceleration would have reason to retain IS. The current evidence cannot establish which controller minimizes a mission-level cost because no acceptance limits or mission weights were specified.
 
-The three variants share the original scheduled gains. No comparison against an independently optimized conventional PI has been completed. The IS threshold was selected from the same speed change used to develop C2. The RM time constant was fitted on the same model and maneuver. Repeated baseline cases verify implementation consistency. They do not estimate statistical uncertainty or establish performance on an independent engine.
+The three variants share the original scheduled gains. Section 31 later searched conventional and reference-model PI gains independently. Only their original schedules cleared the strict gain-only qualification. The IS threshold was selected from the same speed change used to develop C2. The RM time constant was fitted on the same model and maneuver. Repeated baseline cases verify implementation consistency. They do not estimate statistical uncertainty or establish performance on an independent engine.
 
 ### 18.3 Limits of the engine evidence
 
-All runs use sea-level static conditions, nominal model parameters and deterministic inputs. The synthetic delivery pulse is downstream of the selector. Agreement between request and demand can coexist with a large delivered-flow deviation. No actuator failure probabilities, hardware dynamics beyond the supplied model, real-engine stability margins or certification limits have been established.
+The 44 runs in this matrix used sea-level static conditions, nominal model parameters and deterministic inputs. The synthetic delivery pulse is downstream of the selector. Agreement between request and demand can coexist with a large delivered-flow deviation. No actuator failure probabilities, hardware dynamics beyond the supplied model, real-engine stability margins or certification limits have been established.
 
-The reported temperatures are gas-path outputs. They do not directly measure blade metal temperature or component life. The observed surge margins characterize the supplied maps. No validated minimum margin, overtemperature or overspeed threshold has been imposed in this paper. A smaller observed peak alone cannot establish safe operation. The results concern a simulated speed-control channel within an existing engine-control architecture.
+The reported temperatures are gas-path outputs. They do not directly measure blade metal temperature or component life. The observed surge margins characterize the supplied maps. This early matrix recorded extrema without applying acceptance thresholds. Section 30 introduces simulation screening limits and paired margin tests for C4. A smaller observed peak alone cannot establish safe operation. The results concern a simulated speed-control channel within an existing engine-control architecture.
 
-## 19. Reproducibility and next experiments
+## 19. Reproducing the initial experiments and planning the search
 
 ### 19.1 Evidence and analysis scripts
 
@@ -737,19 +741,19 @@ The matrix runner skips existing result files. To reproduce the matrix from scra
 
 A duplicated engine-model path generated a MATLAB warning during initialization of the downward maneuver. The temporary copy and original AGTF30_eng.mdl had identical file hashes. A repository commit was not recorded for the original installation. The output filenames and configuration establish the local evidence, with this remaining provenance limitation.
 
-### 19.2 Decisions before the next optimization
+### 19.2 How the initial plan changed
 
-The completed tests establish a local comparison. The next validation set should include independently solved intermediate trims, a reversal before the integral state settles, changed flight conditions, engine deterioration and realistic sensor uncertainty. Freeze the held-out cases before selecting parameters. Compare a longer terminal hold with the existing 50 s record and test performance against a common equilibrium as well as controller-specific terminal means.
+The initial comparisons motivated a separate validation matrix and a comparison across flight conditions. Sections 29–36 describe the training and validation sets. Section 38 changes the flight environment while retaining a common throttle maneuver. The later tests leave engine deterioration, realistic sensor uncertainty and rapid reversal before the integral state settles open.
 
-For RM, the proposed search variables are the proportional multiplier α, the effective integral multiplier β, the half-weight threshold e₀ and the reference time constant τ. The first two should also be available to conventional PI baselines under the same simulation budget. Check the effective gain after multiplication of the scheduled components. Keep the residual weight fixed initially to preserve an interpretable constant-command control.
+The early plan considered independent proportional and integral multipliers, the command half-weight threshold and the reference time constant. The executed search first varied the two schedule multipliers for C0 and C2-RM. C4.2 then added reference time constant, feedforward fraction and residual weight while holding the half-weight threshold at 57.1 rpm.
 
-Next vary the proportional multiplier while holding the effective integral fraction fixed. The previously proposed α values are 0.5, 1, 1.5, 2, 3 and 5. A 25% effective integral study and a follow-up around the original D candidate answer different questions. Record the intended fraction and the measured effective coefficient in both. No proportional sweep is claimed here.
+The proposed one-dimensional proportional sweep at 0.5, 1, 1.5, 2, 3 and 5 remained a planning exercise. The executed sensitivity grid crossed 0.8, 1.0 and 1.2 on each axis (Section 30).
 
-For numerical optimization, retain individual metrics before combining them. The objective should distinguish speed error, thrust excursion, time to settle and actuator effort, with units normalized against declared engineering requirements. Evaluate thermal, rotational and operability constraints separately. Assign validation cases before searching the gains. A small grid provides a transparent baseline against which Bayesian optimization can be compared using an equal simulation budget.
+The final objectives were integrated absolute speed error, clean directional thrust overshoot and clean response time. Recovery and protection use were assessed separately. Sections 29–30 define the aggregation and qualification rules.
 
 A later model-reference adaptive experiment would require an explicit target response, a rule for bounding the adaptive correction and tests of behavior when limiters take authority. Compare the adaptive and fixed controllers on identical withheld maneuvers. The current experiment provides no evidence that online adaptation is necessary.
 
-## 20. Conclusions
+## 20. Conclusions from the initial controller comparisons
 
 The development sequence began with a request for faster fan-speed control and ended with a question about which part of a speed error should enter the integral state. A calibrated fuel schedule shortened rise time while revealing the cost of integrating predictable lag. The initial gain sweep also demonstrated why implementation details matter. A multiplier of 0.25 on both scheduled Ki factors retained 6.25% of the combined coefficient. The corrected 25% experiment gave 7.98% overshoot, compared with 1.39% at 6.25%.
 
@@ -924,7 +928,7 @@ Use the C3 study bundle and its README in a fresh MATLAB R2025b session with the
 
 ## 22. Five controllers under matched conditions
 
-**The result changes with the size of the command.** C3 gave the smallest integrated speed error on the clean 60→64 acceleration. A command to 66 already exposed a persistent shortfall. At takeoff the governor held the engine near the same final fuel demand as it did at 66. C2 and C2-RM remain the strongest candidates for the next simulation campaign.
+**The result changes with the size of the command.** C3 gave the smallest integrated speed error on the clean 60→64 acceleration. A command to 66 already exposed a persistent shortfall. At takeoff the governor held the engine near the same final fuel demand as it did at 66. These high-power results motivated retaining C2 as a benchmark and investigating C2-RM further.
 
 ### 22.1 Protocol and audit
 
@@ -1085,7 +1089,7 @@ The p columns are sensed Ps3 in psia. Under loss C1 reaches only 0.449% minimum 
 - [§33.73(a)](https://www.law.cornell.edu/cfr/text/14/33.73) separately requires rapid lever movement with maximum permitted bleed and power extraction and freedom from detrimental effects. The 0.1 s lever movement alone cannot establish this.
 - [§33.65](https://www.law.cornell.edu/cfr/text/14/33.65) addresses surge and stall characteristics. Positive simulated map margins do not establish operability across the envelope.
 - [§33.28](https://www.law.cornell.edu/cfr/text/14/33.28) covers engine controls, failure behavior and safety assessment. The single downstream disturbance leaves fault coverage, environmental qualification and system safety open. Ratings and limits under [§33.7](https://www.law.cornell.edu/cfr/text/14/33.7) and endurance under [§33.87](https://www.law.cornell.edu/cfr/text/14/33.87) also require independent evidence.
-
+**Decision after the thermal comparison.** We retained C2 as a benchmark and selected C2-RM for further controller development. The comparison supported C3 only on the local maneuver. Testing the predictor separately from the fixed target and comparing it with an equally slow nonpredictive fuel ramp remain useful follow-ups. No controller has demonstrated FAA acceptance.
 **Decision.** Retain C2 as the simpler benchmark and C2-RM as the candidate for further research. Keep the current C3 local to its demonstrated maneuver. Test prediction separately from the fixed temperature target, including held-out delivered-fuel disturbances. Compare any replacement with an equally slow nonpredictive fuel ramp. No controller has demonstrated FAA acceptance.
 
 ## 26. Complete numerical record
@@ -1254,11 +1258,11 @@ We evaluated the frozen models offline. Residual here is station minus predictio
 
 The proposal model assumes the proposed fuel persists. Selection and delivery can both break that assumption. The sensor regression was calibrated on a similar C1 takeoff. Its low clean mean masks a maximum underprediction of 140.76 °R. At the disturbed takeoff peak it underpredicted by 35.40 °R. No causal forecast can infer the exact time of an unannounced restoration from identical prior histories alone. These four histories were reused from §22 and add no independent runs to its count.
 
-## 28. Research decision and open comparisons
+## 28. From the C3 thermal study to C4 optimization
 
-We paused development of the C3 thermal governor. Its local benefit was real, but its fixed target prevented takeoff and its proposal model transferred poorly. The trajectory study used C2-RM. It cannot establish superiority or equivalence against C0 across the matrix. C1 reproduces C0 on the verified baseline trajectory. That check does not extend to every disturbance.
+We paused development of the C3 thermal governor. Its local benefit was real, but its fixed target prevented the simulation from reaching the takeoff thrust benchmark and its proposal model transferred poorly. The trajectory study used C2-RM. It cannot establish superiority or equivalence against C0 across the matrix. C1 reproduces C0 on the verified baseline trajectory. That check does not extend to every disturbance.
 
-Retain C1, C2 and C2-RM as comparators. The proposed next study would ask how much performance is attributable to tuning versus architecture, then examine adaptation under held-out model changes. Numerical optimization and model reference adaptive control remain proposals. No C4 model or adaptive results are claimed. The earlier thermal C4 concept is archived here to avoid conflating it with a future implementation.
+The early proposal to vary the thermal target was set aside. We used the C4 identifier for the constrained optimization study in Sections 29–36. The search compared C0 and C2-RM, then expanded the C2-RM design space to produce G36. Section 39 isolates the contributions of fuel feedforward and weighted integration. Online adaptation remains a separate proposal under C5.
 
 The four-controller results and the full thermal histories accompany the manuscript. The 44, 58 and 98 run counts describe overlapping campaigns and must not be added together.
 
@@ -1444,7 +1448,7 @@ G24 would clear the nominal paired floors with the stated allowance. Its mean di
 
 **Retain G36 as the C4.2 simulation baseline.** Relative to C0, mean normalized tracking error fell 21.46%, mean clean overshoot fell from 3.4864% to 2.6500% and normalized clean response time fell 3.56%. The time advantage narrowed from 6.92% in training. Compared with the faster C2-RM, G36 sacrifices response speed to reduce clean overshoot. No qualifying validation run had a protection witness among the seven tested controllers.
 
-This result answers the aggregate research question under the tested conditions. It leaves disturbed thrust peaks unresolved. The deterministic comparison provides no population confidence interval. No C4.2 altitude, Mach, thermal-offset, degradation, takeoff certification or hardware claim follows. The next study should freeze the present result, define a separate disturbed-excursion objective and reserve fresh operating conditions before any further fitting.
+The ten validation maneuvers establish a deterministic comparison under nominal sea-level static conditions. They provide no population confidence interval. Sections 38–41 test additional flight conditions, isolate the two controller features and vary disturbance timing. The frozen validation result alone cannot establish robustness to wear, takeoff compliance or hardware performance.
 
 [Open the full engine](../matlab/Qualification/Sensitivity/LPC42/OpenG36.m) · [Setup guide](../matlab/Qualification/README.md) · [Freeze manifest](../matlab/Qualification/Sensitivity/Validation/Freeze.csv) · [Validation scores](../matlab/Qualification/Sensitivity/Validation/Summary.csv) · [70 assessments](../matlab/Qualification/Sensitivity/Validation/Checks.csv) · [Margin sensitivity](../matlab/Qualification/Sensitivity/Validation/Relaxation.csv) · [Scoring code](../matlab/Qualification/Sensitivity/Validation/Score.m)
 
@@ -1774,7 +1778,7 @@ Post-command maximum T4 and T45 in °R, maximum fan and spool speeds in mechanic
 
 ## Supporting appendices · Future records and protocols
 
-The remaining appendices preserve the original research plan, including its percentage-based commands. Bracketed fields are prospective records. The completed tests use the actual PLA profiles in Sections 3–17 and the numerical ledger in Appendix A. Do not infer an executed run from a proposed setting.
+Appendices B–F preserve the original planning templates. Bracketed fields are prospective records. Appendix A covers the initial 44 runs. Sections 22, 29, 34 and 38 identify the later executed matrices and their conditions.
 
 ## Appendix B. Optional records for future runs
 
@@ -1794,44 +1798,44 @@ For a single confirmed step, enter four times in seconds in increasing order. Us
 | **[FILL IN]** Operating mode | Record N1ManEn, WfManEn, VBV and VAFN override settings and the active command source. Identify the actual step, ramp or reversal from the command trace. |
 | **[FILL IN]** Run quality | Initial trim or restart source, solver warnings, convergence messages, stop reason and whether the final interval is steady. Attach diagnostics if any. |
 
-## Appendix C. Experimental test matrix
+## Appendix C. Original planning template for future tests
 
-**Proposed conditions only.** These are the test settings discussed during planning. Each row needs a matching run archive before it can be reported as executed. Percentages refer to the usable running throttle range. Zero percent denotes its lower endpoint. Altitude and Mach are proposed inputs.
+**Unexecuted planning identifiers.** The prefix PLAN distinguishes these percentage-based proposals from the actual PLA commands in Section 29. For example, PLAN-TR02 describes a proposed 40% to 50% change, whereas the recorded TR02 used PLA 60 to 64. The proposed percentages refer to the usable running throttle range, with zero at its lower endpoint.
 
 **[FILL IN]** Verify lower and upper PLA endpoints, command units, temperature offset, event times, hold durations, ramp duration, reversal time and common flight-test profile. Assign tuning or held-out validation status before optimization. Verify trim convergence at each condition.
 
 | Case | Planned throttle | Altitude (ft) / Mach | Recorded run ID |
 |---|---|---|---|
-| SS01 | 0% hold | 0 / 0 | [FILL IN] |
-| SS02 | 10% hold | 0 / 0 | [FILL IN] |
-| SS03 | 20% hold | 0 / 0 | [FILL IN] |
-| SS04 | 30% hold | 0 / 0 | [FILL IN] |
-| SS05 | 40% hold | 0 / 0 | [FILL IN] |
-| SS06 | 50% hold | 0 / 0 | [FILL IN] |
-| SS07 | 60% hold | 0 / 0 | [FILL IN] |
-| SS08 | 70% hold | 0 / 0 | [FILL IN] |
-| SS09 | 80% hold | 0 / 0 | [FILL IN] |
-| SS10 | 90% hold | 0 / 0 | [FILL IN] |
-| SS11 | 100% hold | 0 / 0 | [FILL IN] |
-| TR01 | 20 → 30 (%) | 0 / 0 | [FILL IN] |
-| TR02 | 40 → 50 (%) | 0 / 0 | [FILL IN] |
-| TR03 | 70 → 80 (%) | 0 / 0 | [FILL IN] |
-| TR04 | 20 → 60 (%) | 0 / 0 | [FILL IN] |
-| TR05 | 20 → 100 (%) | 0 / 0 | [FILL IN] |
-| TR06 | 100 → 20 (%) | 0 / 0 | [FILL IN] |
-| TR07 | 80 → 50 (%) | 0 / 0 | [FILL IN] |
-| TR08 | 20 → 80 → 20 (%) | 0 / 0 | [FILL IN] |
-| TR09 | 20 → 100 ramp (%) | 0 / 0 | [FILL IN] |
-| FC01 | [FILL IN] shared profile | 0 / 0 | [FILL IN] |
-| FC02 | [FILL IN] shared profile | 5,000 / 0.2 | [FILL IN] |
-| FC03 | [FILL IN] shared profile | 10,000 / 0.4 | [FILL IN] |
-| FC04 | [FILL IN] shared profile | 20,000 / 0.6 | [FILL IN] |
-| FC05 | [FILL IN] shared profile | 30,000 / 0.7 | [FILL IN] |
-| FC06 | [FILL IN] shared profile | 35,000 / 0.8 | [FILL IN] |
+| PLAN-SS01 | 0% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS02 | 10% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS03 | 20% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS04 | 30% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS05 | 40% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS06 | 50% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS07 | 60% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS08 | 70% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS09 | 80% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS10 | 90% hold | 0 / 0 | [FILL IN] |
+| PLAN-SS11 | 100% hold | 0 / 0 | [FILL IN] |
+| PLAN-TR01 | 20 → 30 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR02 | 40 → 50 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR03 | 70 → 80 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR04 | 20 → 60 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR05 | 20 → 100 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR06 | 100 → 20 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR07 | 80 → 50 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR08 | 20 → 80 → 20 (%) | 0 / 0 | [FILL IN] |
+| PLAN-TR09 | 20 → 100 ramp (%) | 0 / 0 | [FILL IN] |
+| PLAN-FC01 | [FILL IN] shared profile | 0 / 0 | [FILL IN] |
+| PLAN-FC02 | [FILL IN] shared profile | 5,000 / 0.2 | [FILL IN] |
+| PLAN-FC03 | [FILL IN] shared profile | 10,000 / 0.4 | [FILL IN] |
+| PLAN-FC04 | [FILL IN] shared profile | 20,000 / 0.6 | [FILL IN] |
+| PLAN-FC05 | [FILL IN] shared profile | 30,000 / 0.7 | [FILL IN] |
+| PLAN-FC06 | [FILL IN] shared profile | 35,000 / 0.8 | [FILL IN] |
 
-## Appendix D. Metric definitions
+## Appendix D. Default metrics for the planning template
 
-Use the recorded command change as time zero for a single step. Initial and final values are sample means over the confirmed steady windows. The initial interval excludes the command sample. The final interval includes the comparison end. Use the first recorded threshold crossings without interpolation. Keep the same windows for controller comparisons.
+These defaults apply to future template entries. For executed campaigns, use the endpoints and windows defined in the relevant section. Sections 29 and 38 use common reference endpoints, and Section 41 compares each disturbed run with its own clean trajectory. Use the recorded command change as time zero for a single step. Initial and final values are sample means over the confirmed steady windows. The initial interval excludes the command sample. The final interval includes the comparison end. Use the first recorded threshold crossings without interpolation. Keep the same windows for controller comparisons.
 
 | Metric | Definition and units |
 |---|---|
@@ -1909,4 +1913,4 @@ The exporter shows mapped signals only. Check `Mapping.csv` for missing or ambig
 
 - [NASA AGTF30 model and setup files](https://github.com/nasa/AGTF30/tree/master/AGTF30) and [NASA T-MATS](https://github.com/nasa/T-MATS).
 
-- The simulation records and analysis scripts listed in Section 19 form the primary numerical evidence. Architecture figures A–D were exported from the local C1, C2, C2-IS and C2-RM Simulink subsystems. The calibration plot uses C2_points.csv. Figures 1–10 use the recorded tests and matrix summaries. No values were estimated from screenshots.
+- Section 19 lists the initial records. Sections 26, 36 and 42 document the later campaigns and their analysis files. Architecture figures A–D were exported from the local C1, C2, C2-IS and C2-RM Simulink subsystems. The calibration plot uses C2_points.csv. Figures 1–10 use the recorded tests and matrix summaries. No values were estimated from screenshots.
